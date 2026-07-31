@@ -15,3 +15,17 @@ SessionLocal = sessionmaker(
 )
 
 Base = declarative_base()
+
+from collections.abc import Generator
+
+from sqlalchemy.orm import Session
+
+
+def get_db() -> Generator[Session, None, None]:
+    """Provide one database session for each API request."""
+    database = SessionLocal()
+
+    try:
+        yield database
+    finally:
+        database.close()

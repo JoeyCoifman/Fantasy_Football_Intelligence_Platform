@@ -19,10 +19,10 @@ class Team(Base):
     )
 
     team_id: Mapped[Optional[str]] = mapped_column(
-        String(10),
-        unique=True,
-        nullable=True,
-    )
+    String(10),
+    nullable=True,
+    index=True,
+)
 
     team_name: Mapped[str] = mapped_column(
         String(100),
