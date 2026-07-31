@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # NFL Fantasy Football Intelligence Platform
 
 A centralized fantasy football decision-support platform designed to collect, analyze, and transform football data into actionable fantasy recommendations.
@@ -36,3 +37,6 @@ Hosting:
 
 Data:
 - NFLverse
+=======
+# Fantasy_Football_Intelligence_Platform
+>>>>>>> 0068cb863eec694a7be9dd96b43512b4cb9c7b27
