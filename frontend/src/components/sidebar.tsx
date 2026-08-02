@@ -13,7 +13,6 @@ import {
   Search,
   Settings,
   Shield,
-  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -31,13 +30,13 @@ const navigationItems = [
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
-const sportsItems = [
-  "NFL Home",
-  "Scores",
-  "Fantasy",
-  "Players",
-  "Teams",
-  "Operations",
+const secondaryNavigationItems = [
+  { label: "NFL", href: "/", icon: Activity },
+  { label: "Scores", href: "/games", icon: Gamepad2 },
+  { label: "Players", href: "/players", icon: Search },
+  { label: "Leaders", href: "/leaders", icon: BarChart3 },
+  { label: "Compare", href: "/compare", icon: ArrowLeftRight },
+  { label: "Operations", href: "/system-status", icon: Shield },
 ];
 
 export default function Sidebar() {
@@ -50,7 +49,7 @@ export default function Sidebar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-800 bg-[#070b1a] text-white shadow-lg shadow-slate-950/20">
-      <div className="mx-auto flex h-16 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
           onClick={closeMenu}
@@ -69,7 +68,7 @@ export default function Sidebar() {
           </span>
         </Link>
 
-        <nav className="ml-6 hidden min-w-0 items-center gap-1 lg:flex">
+        <nav className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
           {navigationItems.map((item) => {
             const Icon = item.icon;
 
@@ -83,29 +82,21 @@ export default function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={[
-                  "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-bold transition",
+                  "flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm font-bold transition xl:px-3",
                   isActive
                     ? "border-white/10 bg-white/10 text-white shadow-sm"
                     : "border-transparent text-slate-300 hover:border-white/10 hover:bg-white/5 hover:text-white",
                 ].join(" ")}
               >
-                <Icon size={16} />
-                <span>{item.label}</span>
+                <Icon size={16} className="shrink-0" />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="ml-auto hidden items-stretch gap-3 xl:flex">
+        <div className="ml-auto hidden min-w-fit items-stretch xl:flex">
           <DataStatusBadge />
-
-          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-xs font-black uppercase tracking-wide text-slate-300">
-            <span className="rounded-md bg-white px-2 py-1 text-red-700 shadow-sm">
-              Pro
-            </span>
-
-            <span>NFL Fantasy</span>
-          </div>
         </div>
 
         <button
@@ -119,23 +110,31 @@ export default function Sidebar() {
       </div>
 
       <div className="border-t border-white/10 bg-[#0d1428]">
-        <div className="mx-auto flex h-11 max-w-7xl items-center gap-5 overflow-x-auto px-4 text-xs font-black uppercase tracking-[0.18em] text-slate-400 sm:px-6 lg:px-8">
-          {sportsItems.map((sport, index) => (
-            <span
-              key={sport}
-              className={[
-                "flex shrink-0 items-center gap-1.5",
-                index === 0 ? "text-cyan-300" : "hover:text-white",
-              ].join(" ")}
-            >
-              {index === 0 ? (
-                <Activity size={14} />
-              ) : (
-                <Trophy size={13} className="opacity-70" />
-              )}
-              {sport}
-            </span>
-          ))}
+        <div className="mx-auto flex min-h-11 max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 text-xs font-black uppercase tracking-wide text-slate-400 sm:px-6 lg:px-8">
+          {secondaryNavigationItems.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={closeMenu}
+                className={[
+                  "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 transition",
+                  isActive
+                    ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-200"
+                    : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/5 hover:text-white",
+                ].join(" ")}
+              >
+                <Icon size={13} />
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       </div>
 

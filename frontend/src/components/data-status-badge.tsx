@@ -127,7 +127,7 @@ export default function DataStatusBadge() {
     <Link
       href="/system-status"
       className={[
-        "flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2",
+        "flex max-w-[210px] items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2",
         "text-xs font-black uppercase tracking-wide transition",
         "hover:bg-white/10",
         appearance.textClassName,
@@ -144,10 +144,10 @@ export default function DataStatusBadge() {
         }
       />
 
-      <div className="leading-tight">
-        <p>{appearance.label}</p>
+      <div className="min-w-0 leading-tight">
+        <p className="truncate">{appearance.label}</p>
 
-        <p className="mt-0.5 text-[10px] font-semibold normal-case tracking-normal text-slate-400">
+        <p className="mt-0.5 truncate text-[10px] font-semibold normal-case tracking-normal text-slate-400">
           {formatUpdatedTime(status)}
         </p>
       </div>
