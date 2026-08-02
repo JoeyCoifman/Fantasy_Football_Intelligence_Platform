@@ -9,6 +9,7 @@ class FantasyLeaderboardEntry(BaseModel):
     rank: int = Field(ge=1)
     player_id: str
     display_name: str
+    headshot: str | None = None
     position: str | None = None
     team: str | None = None
     games_played: int = Field(ge=0)
@@ -22,6 +23,7 @@ class PassingLeaderboardEntry(BaseModel):
     rank: int = Field(ge=1)
     player_id: str
     display_name: str
+    headshot: str | None = None
     position: str | None = None
     team: str | None = None
     games_played: int = Field(ge=0)
@@ -40,6 +42,7 @@ class RushingLeaderboardEntry(BaseModel):
     rank: int = Field(ge=1)
     player_id: str
     display_name: str
+    headshot: str | None = None
     position: str | None = None
     team: str | None = None
     games_played: int = Field(ge=0)
@@ -55,6 +58,7 @@ class ReceivingLeaderboardEntry(BaseModel):
     rank: int = Field(ge=1)
     player_id: str
     display_name: str
+    headshot: str | None = None
     position: str | None = None
     team: str | None = None
     games_played: int = Field(ge=0)
@@ -72,6 +76,7 @@ class WeeklyLeaderboardEntry(BaseModel):
     rank: int = Field(ge=1)
     player_id: str
     display_name: str
+    headshot: str | None = None
     position: str | None = None
     team: str | None = None
     opponent_team: str | None = None

@@ -29,16 +29,16 @@ export default function PlayerAvatar({
   const imageSrc = headshot && !hasImageError ? headshot : null;
   const sizeClassName =
     size === "lg"
-      ? "h-28 w-28 text-3xl ring-4 ring-red-700"
+      ? "h-28 w-28 text-3xl ring-4 ring-white/80"
       : size === "sm"
-        ? "h-10 w-10 text-sm ring-1 ring-neutral-100"
-        : "h-16 w-16 text-lg ring-2 ring-neutral-100";
+        ? "h-10 w-10 text-sm ring-1 ring-white"
+        : "h-16 w-16 text-lg ring-2 ring-white";
   const imageSize = size === "lg" ? 112 : size === "sm" ? 40 : 64;
 
   return (
     <div
       className={[
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-950 font-bold text-white",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-900 font-bold text-white shadow-sm",
         sizeClassName,
       ].join(" ")}
     >

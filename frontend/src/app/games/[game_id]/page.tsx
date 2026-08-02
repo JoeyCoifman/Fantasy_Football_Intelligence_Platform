@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,10 +19,13 @@ import {
   Flame,
   LoaderCircle,
   MapPin,
+  RefreshCw,
   Trophy,
 } from "lucide-react";
+import PlayerAvatar from "@/components/player-avatar";
 import { TeamIdentity } from "@/components/team-identity";
 import { getTeamDisplayName } from "@/lib/teams";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 
 type Game = {
   game_id: string;
@@ -174,6 +182,8 @@ type GamePlayerLeader = {
   player_id: string;
   player_name: string;
   team: string | null;
+  headshot: string | null;
+  position: string | null;
 
   passing_attempts: number;
   passing_completions: number;
@@ -211,6 +221,7 @@ type PlayFilter =
   | "sacks";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+const GAME_REFRESH_INTERVAL_MS = 30_000;
 
 const PLAY_FILTERS: {
   value: PlayFilter;
@@ -250,18 +261,28 @@ export default function GameDetailsPage() {
   });
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] =
+    useState<Date | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function loadGameDetails() {
+  const loadGameDetails = useCallback(
+    async (showLoading = true) => {
       if (!API_BASE_URL) {
         setError("The frontend API address is not configured.");
         setIsLoading(false);
         return;
       }
 
-      setIsLoading(true);
-      setError("");
+      if (!gameId) {
+        return;
+      }
+
+      if (showLoading) {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
 
       try {
         const encodedGameId = encodeURIComponent(gameId);
@@ -273,15 +294,27 @@ export default function GameDetailsPage() {
           keyPlaysResponse,
           leadersResponse,
         ] = await Promise.all([
-          fetch(`${API_BASE_URL}/games/${encodedGameId}`),
-          fetch(`${API_BASE_URL}/games/${encodedGameId}/plays`),
+          fetch(`${API_BASE_URL}/games/${encodedGameId}`, {
+            cache: "no-store",
+          }),
+          fetch(`${API_BASE_URL}/games/${encodedGameId}/plays`, {
+            cache: "no-store",
+          }),
           fetch(
             `${API_BASE_URL}/games/${encodedGameId}/scoring-summary`,
+            {
+              cache: "no-store",
+            },
           ),
           fetch(
             `${API_BASE_URL}/games/${encodedGameId}/key-plays?limit=10`,
+            {
+              cache: "no-store",
+            },
           ),
-          fetch(`${API_BASE_URL}/games/${encodedGameId}/leaders`),
+          fetch(`${API_BASE_URL}/games/${encodedGameId}/leaders`, {
+            cache: "no-store",
+          }),
         ]);
 
         if (gameResponse.status === 404) {
@@ -344,21 +377,42 @@ export default function GameDetailsPage() {
         setScoringPlays(scoringData.scoring_plays);
         setKeyPlays(keyPlaysData.key_plays);
         setGameLeaders(leadersData);
+        setLastRefreshedAt(new Date());
+        setError("");
       } catch (requestError) {
         console.error(requestError);
 
-        setError(
-          "The game details could not be loaded. Make sure FastAPI is running and the game endpoints are available.",
-        );
+        if (showLoading) {
+          setError(
+            "The game details could not be loaded. Make sure FastAPI is running and the game endpoints are available.",
+          );
+        }
       } finally {
-        setIsLoading(false);
+        if (showLoading) {
+          setIsLoading(false);
+        } else {
+          setIsRefreshing(false);
+        }
       }
-    }
+    },
+    [gameId],
+  );
 
-    if (gameId) {
-      loadGameDetails();
-    }
-  }, [gameId]);
+  useEffect(() => {
+    void loadGameDetails(true);
+  }, [loadGameDetails]);
+
+  const shouldAutoRefresh =
+    game === null ||
+    !isGameCompleted(game) ||
+    isGameToday(game);
+
+  useAutoRefresh({
+    enabled: Boolean(gameId) && shouldAutoRefresh,
+    intervalMs: GAME_REFRESH_INTERVAL_MS,
+    onRefresh: () => loadGameDetails(false),
+    refreshWhenTabBecomesVisible: true,
+  });
 
   const filteredPlays = useMemo(() => {
     return plays.filter((play) => {
@@ -524,8 +578,8 @@ export default function GameDetailsPage() {
         Back to Games
       </Link>
 
-      <header className="mt-5 overflow-hidden border border-neutral-300 bg-white shadow-sm">
-        <div className="border-b-4 border-red-700 bg-neutral-950 px-6 py-5 text-white">
+      <header className="surface mt-5 overflow-hidden">
+        <div className="border-b border-neutral-800 bg-neutral-900 px-6 py-5 text-white">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-black uppercase tracking-widest text-red-300">
@@ -545,8 +599,19 @@ export default function GameDetailsPage() {
               </p>
             </div>
 
-            <div className="bg-white px-4 py-2 text-sm font-black uppercase tracking-wide text-neutral-950">
-              Final{game.overtime ? " / OT" : ""}
+            <div
+              className={[
+                "rounded-full px-4 py-2 text-sm font-black uppercase tracking-wide",
+                isGameCompleted(game)
+                  ? "bg-white text-neutral-950"
+                  : "bg-red-700 text-white",
+              ].join(" ")}
+            >
+              {isGameCompleted(game)
+                ? `Final${game.overtime ? " / OT" : ""}`
+                : game.gametime
+                  ? formatGameTime(game.gametime)
+                  : "Time TBD"}
             </div>
           </div>
         </div>
@@ -561,7 +626,7 @@ export default function GameDetailsPage() {
             alignment="left"
           />
 
-          <div className="flex items-center justify-center border-y border-neutral-200 bg-neutral-100 px-6 py-4 font-black text-neutral-500 md:border-x md:border-y-0">
+          <div className="flex items-center justify-center border-y border-neutral-100 bg-neutral-50 px-6 py-4 font-black text-neutral-500 md:border-x md:border-y-0">
             VS
           </div>
 
@@ -575,7 +640,7 @@ export default function GameDetailsPage() {
           />
         </div>
 
-        <div className="grid border-t border-neutral-200 bg-neutral-50 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid border-t border-neutral-100 bg-neutral-50 sm:grid-cols-2 lg:grid-cols-4">
           <HeaderDetail
             icon={<MapPin size={17} />}
             label="Venue"
@@ -606,13 +671,36 @@ export default function GameDetailsPage() {
         </div>
       </header>
 
+      {shouldAutoRefresh && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">
+          <div className="flex items-center gap-2">
+            <RefreshCw
+              size={16}
+              className={isRefreshing ? "animate-spin" : ""}
+            />
+
+            <p className="text-sm font-bold">
+              {isRefreshing
+                ? "Refreshing game data..."
+                : "This game refreshes automatically every 30 seconds."}
+            </p>
+          </div>
+
+          {lastRefreshedAt && (
+            <p className="text-xs font-semibold text-blue-700">
+              Last checked {formatRefreshTime(lastRefreshedAt)}
+            </p>
+          )}
+        </div>
+      )}
+
       <GameRecap
         game={game}
         plays={plays}
         gameLeaders={gameLeaders}
       />
 
-      <section className="mt-6 border border-neutral-200 bg-white shadow-sm">
+      <section className="surface mt-6 overflow-hidden">
         <SectionHeader
           eyebrow="Player Production"
           title="Game Leaders"
@@ -688,7 +776,7 @@ export default function GameDetailsPage() {
       </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-        <section className="border border-neutral-200 bg-white shadow-sm">
+        <section className="surface overflow-hidden">
           <SectionHeader
             eyebrow="Scoring Timeline"
             title="Scoring Summary"
@@ -705,7 +793,7 @@ export default function GameDetailsPage() {
                 )
                 .map(([quarter, quarterScoringPlays]) => (
                   <div key={quarter}>
-                    <div className="bg-neutral-100 px-5 py-3 text-xs font-black uppercase tracking-wider text-neutral-500">
+                    <div className="bg-neutral-50 px-5 py-3 text-xs font-black uppercase tracking-wider text-neutral-500">
                       {formatQuarter(Number(quarter))}
                     </div>
 
@@ -725,7 +813,7 @@ export default function GameDetailsPage() {
           )}
         </section>
 
-        <section className="border border-neutral-200 bg-white shadow-sm">
+        <section className="surface overflow-hidden">
           <SectionHeader
             eyebrow="Game Impact"
             title="Key Plays"
@@ -747,7 +835,7 @@ export default function GameDetailsPage() {
         </section>
       </div>
 
-      <section className="mt-6 border border-neutral-200 bg-white shadow-sm">
+      <section className="surface mt-6 overflow-hidden">
         <SectionHeader
           eyebrow="Possession"
           title="Drive Summary"
@@ -759,7 +847,7 @@ export default function GameDetailsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-left">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-100 text-xs font-black uppercase tracking-wide text-neutral-500">
+                <tr className="border-b border-neutral-100 bg-neutral-50 text-xs font-black uppercase tracking-wide text-neutral-500">
                   <th className="px-5 py-4">Drive</th>
                   <th className="px-5 py-4">Team</th>
                   <th className="px-5 py-4">Started</th>
@@ -809,8 +897,8 @@ export default function GameDetailsPage() {
         )}
       </section>
 
-      <section className="mt-6 border border-neutral-200 bg-white shadow-sm">
-        <div className="border-b border-neutral-200 px-5 py-5 sm:px-6">
+      <section className="surface mt-6 overflow-hidden">
+        <div className="border-b border-neutral-100 px-5 py-5 sm:px-6">
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             Complete Game Log
           </p>
@@ -835,7 +923,7 @@ export default function GameDetailsPage() {
                   "border px-4 py-2 text-xs font-black uppercase tracking-wide transition",
                   selectedFilter === filter.value
                     ? "border-red-700 bg-red-700 text-white"
-                    : "border-neutral-300 bg-white text-neutral-700 hover:border-red-400 hover:text-red-700",
+                    : "border-neutral-300 bg-white text-neutral-700 hover:border-red-300 hover:text-red-700",
                 ].join(" ")}
               >
                 {filter.label}
@@ -856,12 +944,12 @@ export default function GameDetailsPage() {
             return (
               <div
                 key={quarter}
-                className="border-b border-neutral-200 last:border-b-0"
+                className="border-b border-neutral-100 last:border-b-0"
               >
                 <button
                   type="button"
                   onClick={() => toggleQuarter(quarter)}
-                  className="flex w-full items-center justify-between bg-neutral-950 px-5 py-4 text-left text-white transition hover:bg-neutral-800"
+                  className="flex w-full items-center justify-between bg-neutral-900 px-5 py-4 text-left text-white transition hover:bg-neutral-800"
                 >
                   <div>
                     <p className="text-xs font-black uppercase tracking-wider text-red-300">
@@ -922,7 +1010,7 @@ function LeaderPanel({
 }) {
   return (
     <div className="bg-white">
-      <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="text-red-700">{icon}</span>
 
@@ -987,14 +1075,14 @@ function GameRecap({
   ).length;
 
   return (
-    <section className="mt-6 border border-neutral-200 bg-white shadow-sm">
+    <section className="surface mt-6 overflow-hidden">
       <SectionHeader
         eyebrow="Game Recap"
         title={gameCompleted ? "Final Snapshot" : "Pregame Snapshot"}
       />
 
       <div className="grid gap-4 p-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="bg-neutral-950 p-5 text-white">
+        <div className="rounded-lg bg-neutral-900 p-5 text-white">
           <p className="text-xs font-black uppercase tracking-wider text-red-300">
             Summary
           </p>
@@ -1081,18 +1169,26 @@ function RecapLeader({
   value: string;
 }) {
   return (
-    <div className="border border-neutral-200 bg-neutral-100 p-4">
-      <p className="text-xs font-black uppercase tracking-wider text-neutral-500">
-        {label}
-      </p>
+    <div className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+      <PlayerAvatar
+        name={leader?.player_name ?? label}
+        headshot={leader?.headshot ?? null}
+        size="sm"
+      />
 
-      <p className="mt-2 font-black text-neutral-950">
-        {leader?.player_name ?? "Unavailable"}
-      </p>
+      <div className="min-w-0">
+        <p className="text-xs font-black uppercase tracking-wider text-neutral-500">
+          {label}
+        </p>
 
-      <p className="mt-1 text-sm font-semibold text-red-700">
-        {value}
-      </p>
+        <p className="mt-1 truncate font-black text-neutral-950">
+          {leader?.player_name ?? "Unavailable"}
+        </p>
+
+        <p className="mt-1 text-sm font-semibold text-red-700">
+          {value}
+        </p>
+      </div>
     </div>
   );
 }
@@ -1115,9 +1211,17 @@ function PlayerLeaderRow({
       href={`/players/${encodeURIComponent(player.player_id)}`}
       className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-5 py-4 transition hover:bg-neutral-50"
     >
-      <span className="flex h-8 w-8 items-center justify-center bg-neutral-950 text-xs font-black text-white">
-        {rank}
-      </span>
+      <div className="relative">
+        <PlayerAvatar
+          name={player.player_name}
+          headshot={player.headshot}
+          size="sm"
+        />
+
+        <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-[10px] font-black text-white ring-2 ring-white">
+          {rank}
+        </span>
+      </div>
 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -1129,6 +1233,7 @@ function PlayerLeaderRow({
         </div>
 
         <p className="mt-1 text-xs font-black uppercase tracking-wide text-neutral-500">
+          {player.position ? `${player.position} / ` : ""}
           {secondaryStat} / {detailStat}
         </p>
       </div>
@@ -1211,7 +1316,7 @@ function HeaderDetail({
   value: string;
 }) {
   return (
-    <div className="border-b border-neutral-200 px-5 py-4 last:border-b-0 sm:border-r sm:last:border-r-0 lg:border-b-0">
+    <div className="border-b border-neutral-100 px-5 py-4 last:border-b-0 sm:border-r sm:last:border-r-0 lg:border-b-0">
       <div className="flex items-start gap-3">
         <div className="mt-0.5 text-red-700">{icon}</div>
 
@@ -1235,7 +1340,7 @@ function SectionHeader({
   title: string;
 }) {
   return (
-    <div className="border-b border-neutral-200 px-5 py-5">
+    <div className="border-b border-neutral-100 px-5 py-5">
       <p className="text-xs font-black uppercase tracking-wider text-red-700">
         {eyebrow}
       </p>
@@ -1286,7 +1391,7 @@ function ScoringPlayCard({
         )}
       </div>
 
-      <div className="min-w-28 border border-neutral-200 bg-neutral-50 px-4 py-3 text-center">
+      <div className="min-w-28 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-center">
         <p className="text-xs font-black uppercase text-neutral-500">
           Score
         </p>
@@ -1313,7 +1418,7 @@ function KeyPlayCard({
   return (
     <article className="px-5 py-5">
       <div className="flex items-start gap-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-neutral-950 text-white">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white">
           {rank}
         </div>
 
@@ -1340,15 +1445,15 @@ function KeyPlayCard({
               Impact: {getImpactLabel(play)}
             </span>
 
-            <span className="bg-neutral-100 px-3 py-1.5 text-neutral-700">
+            <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-neutral-700">
               EPA: {formatDecimal(play.epa)}
             </span>
 
-            <span className="bg-neutral-100 px-3 py-1.5 text-neutral-700">
+            <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-neutral-700">
               WPA: {formatPercentage(play.wpa)}
             </span>
 
-            <span className="bg-neutral-100 px-3 py-1.5 text-neutral-700">
+            <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-neutral-700">
               Score: {play.away_score ?? "-"}-
               {play.home_score ?? "-"}
             </span>
@@ -1469,7 +1574,7 @@ function DownDistance({ play }: { play: Play }) {
   }
 
   return (
-    <span className="border border-neutral-300 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-neutral-600">
+    <span className="rounded-full border border-neutral-300 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-neutral-600">
       {formatDown(play.down)} & {play.yards_to_go ?? "-"}
     </span>
   );
@@ -1477,7 +1582,7 @@ function DownDistance({ play }: { play: Play }) {
 
 function TeamBadge({ team }: { team: string }) {
   return (
-    <span className="inline-flex min-w-12 items-center justify-center bg-neutral-950 px-2 py-1 text-xs font-black text-white">
+    <span className="inline-flex min-w-12 items-center justify-center rounded-full bg-neutral-900 px-2 py-1 text-xs font-black text-white">
       {team}
     </span>
   );
@@ -1702,6 +1807,35 @@ function formatPercentage(value: number | null) {
   }
 
   return `${(value * 100).toFixed(1)}%`;
+}
+
+function isGameCompleted(game: Game) {
+  return (
+    game.away_score !== null &&
+    game.home_score !== null
+  );
+}
+
+function isGameToday(game: Game) {
+  const gameDate = new Date(
+    `${game.gameday}T12:00:00`,
+  );
+
+  const today = new Date();
+
+  return (
+    gameDate.getFullYear() === today.getFullYear() &&
+    gameDate.getMonth() === today.getMonth() &&
+    gameDate.getDate() === today.getDate()
+  );
+}
+
+function formatRefreshTime(date: Date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
 }
 
 function toTitleCase(value: string) {

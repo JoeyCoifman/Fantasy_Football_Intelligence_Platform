@@ -1,4 +1,5 @@
 import { Bell, Database, SlidersHorizontal } from "lucide-react";
+import { PageHeader } from "@/components/platform-ui";
 
 const settingsGroups = [
   {
@@ -21,26 +22,22 @@ const settingsGroups = [
 export default function SettingsPage() {
   return (
     <section className="mx-auto max-w-6xl">
-      <p className="text-xs font-black uppercase tracking-wider text-red-700">
-        Preferences
-      </p>
+      <PageHeader
+        eyebrow="Preferences"
+        title="Settings"
+        description="Manage platform preferences and fantasy scoring options."
+      />
 
-      <h1 className="mt-2 text-3xl font-black text-neutral-950">Settings</h1>
-
-      <p className="mt-2 max-w-2xl text-neutral-600">
-        Manage platform preferences and fantasy scoring options.
-      </p>
-
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
+      <div className="mt-6 grid gap-5 md:grid-cols-3">
         {settingsGroups.map((group) => {
           const Icon = group.icon;
 
           return (
             <div
               key={group.label}
-              className="border border-neutral-200 bg-white p-5 shadow-sm"
+              className="surface p-5"
             >
-              <div className="rounded-sm bg-neutral-950 p-3 text-white">
+              <div className="inline-flex rounded-lg bg-neutral-900 p-3 text-white">
                 <Icon size={22} />
               </div>
               <h2 className="mt-4 text-xl font-black text-neutral-950">
@@ -54,7 +51,7 @@ export default function SettingsPage() {
         })}
       </div>
 
-      <div className="mt-4 bg-neutral-950 p-5 text-white shadow-sm">
+      <div className="mt-5 rounded-lg bg-neutral-900 p-5 text-white shadow-sm">
         <h2 className="text-lg font-black text-white">Configuration Status</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">
           Settings controls will be added here without changing the visual flow

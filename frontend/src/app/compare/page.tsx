@@ -258,7 +258,7 @@ export default function ComparePage() {
         description="Start typing two player names and compare their 2025 regular-season fantasy, passing, rushing, and receiving production."
       />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
         <PlayerSelector
           title="Player One"
           selectedPlayer={firstPlayer}
@@ -281,7 +281,7 @@ export default function ComparePage() {
         />
 
         <div className="hidden h-full items-center justify-center lg:flex">
-          <div className="mt-28 bg-neutral-950 px-4 py-3 font-black text-white">
+          <div className="mt-28 rounded-full bg-neutral-900 px-4 py-3 font-black text-white shadow-sm">
             VS
           </div>
         </div>
@@ -312,7 +312,7 @@ export default function ComparePage() {
         type="button"
         onClick={comparePlayers}
         disabled={!firstPlayer || !secondPlayer || isComparing}
-        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-sm bg-red-700 px-6 py-4 font-black uppercase tracking-wide text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-700 px-6 py-4 font-black uppercase tracking-wide text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isComparing ? (
           <>
@@ -328,14 +328,14 @@ export default function ComparePage() {
       </button>
 
       {comparisonError && (
-        <div className="mt-4 border border-red-200 bg-red-50 p-5 font-semibold text-red-700">
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-5 font-semibold text-red-700 shadow-sm">
           {comparisonError}
         </div>
       )}
 
       {firstSummary && secondSummary && (
-        <div className="mt-6 overflow-hidden border border-neutral-200 bg-white shadow-sm">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center bg-neutral-950 px-4 py-7 text-white sm:px-8">
+        <div className="surface mt-6 overflow-hidden">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center bg-neutral-900 px-4 py-7 text-white sm:px-8">
             <ComparisonPlayerHeader
               player={firstPlayer}
               summary={firstSummary}
@@ -353,7 +353,7 @@ export default function ComparePage() {
             />
           </div>
 
-          <div className="border-b border-neutral-200 px-6 py-5">
+          <div className="border-b border-neutral-100">
             <SectionHeader
               eyebrow={`${ACTIVE_SEASON} regular season`}
               title="Statistical Comparison"
@@ -363,7 +363,7 @@ export default function ComparePage() {
           <div>
             {comparisonMetricGroups.map((group) => (
               <div key={group.title}>
-                <div className="bg-neutral-100 px-4 py-3 text-xs font-black uppercase tracking-wider text-neutral-500 sm:px-8">
+                <div className="bg-neutral-50 px-4 py-3 text-xs font-black uppercase tracking-wider text-neutral-500 sm:px-8">
                   {group.title}
                 </div>
 
@@ -377,17 +377,17 @@ export default function ComparePage() {
             ))}
           </div>
 
-          <div className="grid gap-4 border-t border-neutral-200 bg-neutral-100 p-6 sm:grid-cols-2">
+          <div className="grid gap-4 border-t border-neutral-100 bg-neutral-50 p-6 sm:grid-cols-2">
             <Link
               href={`/players/${firstSummary.player_id}`}
-              className="border border-neutral-300 bg-white px-5 py-3 text-center font-black text-neutral-700 transition hover:border-red-400 hover:text-red-700"
+              className="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-center font-black text-neutral-700 transition hover:border-red-300 hover:text-red-700"
             >
               View {firstSummary.display_name}
             </Link>
 
             <Link
               href={`/players/${secondSummary.player_id}`}
-              className="border border-neutral-300 bg-white px-5 py-3 text-center font-black text-neutral-700 transition hover:border-red-400 hover:text-red-700"
+              className="rounded-lg border border-neutral-300 bg-white px-5 py-3 text-center font-black text-neutral-700 transition hover:border-red-300 hover:text-red-700"
             >
               View {secondSummary.display_name}
             </Link>
@@ -412,7 +412,7 @@ function PlayerSelector({
   onClear: () => void;
 }) {
   return (
-    <div className="border border-neutral-200 bg-white p-5 shadow-sm">
+    <div className="surface p-5">
       <p className="mb-5 text-xs font-black uppercase tracking-wider text-red-700">
         {title}
       </p>
@@ -491,7 +491,7 @@ function ComparisonRow({
   }
 
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-neutral-200 px-4 py-4 sm:px-8">
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-neutral-100 px-4 py-4 sm:px-8">
       <p
         className={[
           "text-left text-lg font-black",

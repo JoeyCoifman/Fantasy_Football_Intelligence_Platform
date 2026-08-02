@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #edeff2;
+  --background: #eef2f7;
   --foreground: #111827;
 }
 
@@ -21,12 +21,15 @@
 
 html {
   color-scheme: light;
+  overflow-x: hidden;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
 * {
@@ -67,4 +70,38 @@ input::placeholder,
 textarea::placeholder {
   color: #64748b;
   -webkit-text-fill-color: #64748b;
+}
+
+::selection {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+@layer components {
+  .surface {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    background: #ffffff;
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 10px 24px rgb(15 23 42 / 0.05);
+  }
+
+  .field-control {
+    width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    color: #111827;
+    outline: none;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .field-control:focus {
+    border-color: #b91c1c;
+    box-shadow: 0 0 0 3px rgb(254 226 226 / 0.9);
+  }
 }

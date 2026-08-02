@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from api.router import api_router
 
 from fastapi.middleware.cors import CORSMiddleware
+from api.routes import games, players, system, teams
 
 app = FastAPI(
     title="NFL Fantasy Football Intelligence Platform API",
@@ -28,6 +29,11 @@ app.add_middleware(
 
 app.include_router(
     api_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    system.router,
     prefix="/api/v1",
 )
 

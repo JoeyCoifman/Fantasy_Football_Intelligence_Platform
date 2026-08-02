@@ -59,20 +59,20 @@ const scoreTiles = [
 export default function Home() {
   return (
     <section className="mx-auto max-w-7xl">
-      <div className="mb-4 border border-neutral-300 bg-white shadow-sm">
-        <div className="border-b border-neutral-200 px-4 py-3">
+      <div className="surface mb-5 overflow-hidden">
+        <div className="border-b border-neutral-100 px-5 py-4">
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             NFL Fantasy Intelligence
           </p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-950">
+          <h1 className="mt-1 text-4xl font-black tracking-tight text-neutral-950">
             Fantasy IQ
           </h1>
         </div>
 
-        <div className="grid divide-y divide-neutral-200 text-xs font-black uppercase tracking-wide text-neutral-700 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="grid divide-y divide-neutral-100 text-xs font-black uppercase tracking-wide text-neutral-700 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {scoreTiles.map((tile) => (
-            <div key={tile.label} className="flex items-center gap-3 px-4 py-3">
-              <span className="bg-neutral-950 px-2 py-1 text-white">
+            <div key={tile.label} className="flex items-center gap-3 px-5 py-4">
+              <span className="rounded-md bg-neutral-900 px-2.5 py-1 text-white">
                 {tile.label}
               </span>
               <span className="min-w-0">
@@ -88,16 +88,16 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_260px]">
-        <aside className="space-y-4">
-          <div className="border border-neutral-200 bg-white shadow-sm">
-            <div className="border-b border-neutral-200 px-4 py-3">
+      <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
+        <aside className="space-y-5">
+          <div className="surface overflow-hidden">
+            <div className="border-b border-neutral-100 px-4 py-3">
               <h2 className="text-sm font-black uppercase text-neutral-950">
                 Quick Links
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-200">
+            <div className="divide-y divide-neutral-100">
               {quickLinks.map((item) => {
                 const Icon = item.icon;
 
@@ -105,7 +105,7 @@ export default function Home() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-neutral-900 transition hover:bg-neutral-100"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-neutral-900 transition hover:bg-red-50 hover:text-red-700"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Icon size={16} className="shrink-0 text-red-700" />
@@ -118,7 +118,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="border border-neutral-200 bg-white p-4 shadow-sm">
+          <div className="surface p-4">
             <p className="text-xs font-black uppercase tracking-wide text-red-700">
               Team Tools
             </p>
@@ -138,20 +138,20 @@ export default function Home() {
           </div>
         </aside>
 
-        <div className="space-y-4">
-          <article className="overflow-hidden border border-neutral-200 bg-white shadow-sm">
+        <div className="space-y-5">
+          <article className="surface overflow-hidden">
             <div className="grid min-h-[320px] lg:grid-cols-[1fr_240px]">
-              <div className="relative flex flex-col justify-end bg-neutral-950 p-5 text-white sm:p-7">
-                <div className="absolute inset-0 opacity-30">
-                  <div className="h-full w-full bg-[linear-gradient(135deg,#991b1b_0%,#111827_42%,#000000_100%)]" />
+              <div className="relative flex flex-col justify-end overflow-hidden bg-[#070b1a] p-5 text-white sm:p-7">
+                <div className="absolute inset-0 opacity-55">
+                  <div className="h-full w-full bg-[linear-gradient(135deg,#7f1d1d_0%,#111827_48%,#083344_100%)]" />
                 </div>
 
                 <div className="relative">
-                  <p className="text-xs font-black uppercase tracking-wider text-red-300">
-                    Draft Command Center
+                  <p className="text-xs font-black uppercase tracking-[0.22em] text-cyan-300">
+                    Elite NFL Command Center
                   </p>
                   <h2 className="mt-2 max-w-2xl text-3xl font-black leading-tight tracking-tight text-white sm:text-5xl">
-                    Make every fantasy decision from one working board.
+                    Own every NFL fantasy decision from one premium board.
                   </h2>
                   <p className="mt-4 max-w-xl text-sm leading-6 text-neutral-200 sm:text-base">
                     Search players, inspect profiles, compare production, and
@@ -160,7 +160,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="divide-y divide-neutral-200 bg-white">
+              <div className="divide-y divide-neutral-100 bg-white">
                 {[
                   ["Player Search", "Find NFL profiles fast", "/players"],
                   ["Leaders", "Rank fantasy production", "/leaders"],
@@ -169,7 +169,7 @@ export default function Home() {
                   <Link
                     key={href}
                     href={href}
-                    className="block p-4 transition hover:bg-neutral-100"
+                    className="block p-4 transition hover:bg-neutral-50"
                   >
                     <p className="text-xs font-black uppercase text-red-700">
                       {label}
@@ -191,7 +191,7 @@ export default function Home() {
                 <Link
                   key={card.href}
                   href={card.href}
-                  className="border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-red-300 hover:shadow-md"
+                className="surface p-4 transition hover:border-red-200 hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -202,7 +202,7 @@ export default function Home() {
                         {card.title}
                       </h2>
                     </div>
-                    <div className="bg-neutral-950 p-2 text-white">
+                    <div className="rounded-lg bg-neutral-900 p-2 text-white">
                       <Icon size={18} />
                     </div>
                   </div>
@@ -233,9 +233,9 @@ export default function Home() {
           </div>
         </div>
 
-        <aside className="space-y-4">
-          <div className="border border-neutral-200 bg-white shadow-sm">
-            <div className="flex items-center gap-2 border-b border-neutral-200 px-4 py-3">
+        <aside className="space-y-5">
+          <div className="surface overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
               <ClipboardList size={17} className="text-red-700" />
               <h2 className="text-sm font-black uppercase text-neutral-950">
                 Decision Queue
@@ -249,7 +249,7 @@ export default function Home() {
                 ["3", "Compare before moving"],
               ].map(([step, label]) => (
                 <div key={step} className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-neutral-950 text-xs font-black text-white">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-black text-white">
                     {step}
                   </span>
                   <span className="text-sm font-bold text-neutral-800">
@@ -260,7 +260,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="border border-neutral-200 bg-white p-4 shadow-sm">
+          <div className="surface p-4">
             <div className="flex items-center gap-2">
               <SlidersHorizontal size={18} className="text-red-700" />
               <h2 className="text-sm font-black uppercase text-neutral-950">
@@ -273,15 +273,15 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="border border-neutral-200 bg-white shadow-sm">
-            <div className="flex items-center gap-2 border-b border-neutral-200 px-3 py-2">
+          <div className="surface overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-neutral-100 px-3 py-2">
               <TrendingUp size={14} className="text-red-700" />
               <h2 className="text-xs font-black uppercase text-neutral-950">
                 Newswire
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-200">
+            <div className="divide-y divide-neutral-100">
               {headlines.map((headline) => (
                 <div key={headline} className="px-3 py-2">
                   <p className="text-xs font-semibold leading-5 text-neutral-700">
@@ -313,7 +313,7 @@ function ModuleLink({
   return (
     <Link
       href={href}
-      className="border border-neutral-200 bg-white p-5 shadow-sm transition hover:border-red-300 hover:shadow-md"
+      className="surface p-5 transition hover:border-red-200 hover:shadow-md"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -322,7 +322,7 @@ function ModuleLink({
           </p>
           <h2 className="mt-2 text-xl font-black text-neutral-950">{title}</h2>
         </div>
-        <div className="bg-neutral-950 p-3 text-white">
+        <div className="rounded-lg bg-neutral-900 p-3 text-white">
           <Icon size={22} />
         </div>
       </div>

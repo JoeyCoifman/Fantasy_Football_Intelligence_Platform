@@ -5,9 +5,16 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   ChevronDown,
-  LoaderCircle,
   RotateCcw,
 } from "lucide-react";
+import Link from "next/link";
+import PlayerAvatar from "@/components/player-avatar";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+} from "@/components/platform-ui";
 
 type LeaderCategory =
   | "fantasy"
@@ -25,6 +32,7 @@ type FantasyLeader = {
   rank: number;
   player_id: string;
   display_name: string;
+  headshot: string | null;
   position: string | null;
   team: string | null;
   games_played: number;
@@ -36,6 +44,7 @@ type PassingLeader = {
   rank: number;
   player_id: string;
   display_name: string;
+  headshot: string | null;
   position: string | null;
   team: string | null;
   games_played?: number;
@@ -52,6 +61,7 @@ type RushingLeader = {
   rank: number;
   player_id: string;
   display_name: string;
+  headshot: string | null;
   position: string | null;
   team: string | null;
   games_played?: number;
@@ -65,6 +75,7 @@ type ReceivingLeader = {
   rank: number;
   player_id: string;
   display_name: string;
+  headshot: string | null;
   position: string | null;
   team: string | null;
   games_played?: number;
@@ -80,6 +91,7 @@ type WeeklyLeader = {
   rank: number;
   player_id: string;
   display_name: string;
+  headshot: string | null;
   position: string | null;
   team: string | null;
   week: number;
@@ -265,32 +277,23 @@ export default function LeadersPage() {
 
   return (
     <section className="mx-auto max-w-7xl">
-      <div className="border-b-4 border-neutral-950 bg-white px-5 py-4 shadow-sm">
-        <p className="text-xs font-black uppercase tracking-wider text-red-700">
-          NFL Analytics
-        </p>
+      <PageHeader
+        eyebrow="NFL Analytics"
+        title="League Leaders"
+        description="Explore the top fantasy, passing, rushing, receiving, and weekly performances."
+      />
 
-        <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-950">
-          League Leaders
-        </h1>
-
-        <p className="mt-1 text-sm text-neutral-600">
-          Explore the top fantasy, passing, rushing, receiving, and
-          weekly performances.
-        </p>
-      </div>
-
-      <div className="mt-4 overflow-x-auto">
-        <div className="inline-flex min-w-full gap-2 border border-neutral-200 bg-white p-2 shadow-sm sm:min-w-0">
+      <div className="mt-5 overflow-x-auto">
+        <div className="surface inline-flex min-w-full gap-2 p-2 sm:min-w-0">
           {categories.map((leaderCategory) => (
             <button
               key={leaderCategory.value}
               type="button"
               onClick={() => changeCategory(leaderCategory.value)}
               className={[
-                "whitespace-nowrap rounded-sm px-5 py-3 text-sm font-black uppercase transition",
+                "whitespace-nowrap rounded-lg px-5 py-3 text-sm font-black uppercase transition",
                 category === leaderCategory.value
-                  ? "bg-red-700 text-white"
+                  ? "bg-red-700 text-white shadow-sm shadow-red-900/20"
                   : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950",
               ].join(" ")}
             >
@@ -300,7 +303,7 @@ export default function LeadersPage() {
         </div>
       </div>
 
-      <div className="mt-4 border border-neutral-200 bg-white p-5 shadow-sm">
+      <div className="surface mt-5 p-5">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <FilterSelect
             label="Team"
@@ -366,7 +369,7 @@ export default function LeadersPage() {
         <button
           type="button"
           onClick={resetFilters}
-          className="mt-5 inline-flex items-center gap-2 rounded-sm border border-neutral-300 bg-white px-4 py-2 text-sm font-black uppercase text-neutral-700 transition hover:bg-neutral-100"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-black uppercase text-neutral-700 transition hover:bg-neutral-100"
         >
           <RotateCcw size={17} />
           Reset filters
@@ -374,28 +377,25 @@ export default function LeadersPage() {
       </div>
 
       {error && (
-        <div className="mt-4 border border-red-200 bg-red-50 p-5 font-semibold text-red-700">
-          {error}
+        <div className="mt-4">
+          <ErrorState message={error} />
         </div>
       )}
 
       {isLoading && (
-        <div className="mt-4 flex min-h-64 items-center justify-center border border-neutral-200 bg-white">
-          <div className="flex items-center gap-3 text-neutral-600">
-            <LoaderCircle className="animate-spin" size={24} />
-            Loading leaderboard...
-          </div>
+        <div className="mt-4">
+          <LoadingState label="Loading leaderboard..." />
         </div>
       )}
 
       {!isLoading && !error && leaders.length === 0 && (
-        <div className="mt-4 border border-dashed border-neutral-300 bg-white p-12 text-center text-neutral-500">
-          No leaderboard records matched these filters.
+        <div className="mt-4">
+          <EmptyState message="No leaderboard records matched these filters." />
         </div>
       )}
 
       {!isLoading && !error && leaders.length > 0 && (
-        <div className="mt-4 overflow-hidden border border-neutral-200 bg-white shadow-sm">
+        <div className="surface mt-4 overflow-hidden">
           <LeaderboardHeader
             category={category}
             recordCount={leaders.length}
@@ -436,7 +436,7 @@ function LeaderboardHeader({
   recordCount: number;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-5 py-4">
       <div>
         <h2 className="flex items-center gap-2 text-xl font-black text-neutral-950">
           <BarChart3 className="text-red-700" size={22} />
@@ -448,7 +448,7 @@ function LeaderboardHeader({
         </p>
       </div>
 
-      <span className="bg-neutral-100 px-3 py-1 text-xs font-black uppercase text-neutral-600">
+      <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-black uppercase text-neutral-600">
         {recordCount} players
       </span>
     </div>
@@ -478,7 +478,7 @@ function FantasyTable({
         {leaders.map((leader) => (
           <tr
             key={leader.player_id}
-            className="border-b border-neutral-200 text-sm hover:bg-neutral-100"
+            className="border-b border-neutral-100 text-sm hover:bg-neutral-50"
           >
             <RankCell rank={leader.rank} />
             <PlayerCell leader={leader} />
@@ -524,7 +524,7 @@ function PassingTable({
         {leaders.map((leader) => (
           <tr
             key={leader.player_id}
-            className="border-b border-neutral-200 text-sm hover:bg-neutral-100"
+            className="border-b border-neutral-100 text-sm hover:bg-neutral-50"
           >
             <RankCell rank={leader.rank} />
             <PlayerCell leader={leader} />
@@ -571,7 +571,7 @@ function RushingTable({
         {leaders.map((leader) => (
           <tr
             key={leader.player_id}
-            className="border-b border-neutral-200 text-sm hover:bg-neutral-100"
+            className="border-b border-neutral-100 text-sm hover:bg-neutral-50"
           >
             <RankCell rank={leader.rank} />
             <PlayerCell leader={leader} />
@@ -617,7 +617,7 @@ function ReceivingTable({
         {leaders.map((leader) => (
           <tr
             key={leader.player_id}
-            className="border-b border-neutral-200 text-sm hover:bg-neutral-100"
+            className="border-b border-neutral-100 text-sm hover:bg-neutral-50"
           >
             <RankCell rank={leader.rank} />
             <PlayerCell leader={leader} />
@@ -665,7 +665,7 @@ function WeeklyTable({
         {leaders.map((leader) => (
           <tr
             key={`${leader.player_id}-${leader.week}`}
-            className="border-b border-neutral-200 text-sm hover:bg-neutral-100"
+            className="border-b border-neutral-100 text-sm hover:bg-neutral-50"
           >
             <RankCell rank={leader.rank} />
             <PlayerCell leader={leader} />
@@ -690,7 +690,7 @@ function TableHeader({
 }) {
   return (
     <thead>
-      <tr className="bg-neutral-950 text-xs font-black uppercase tracking-wider text-white">
+      <tr className="bg-neutral-900 text-xs font-black uppercase tracking-wider text-white">
         {headings.map((heading) => (
           <th key={heading} className="px-5 py-4">
             {heading}
@@ -732,16 +732,23 @@ function PlayerCell({
   leader: {
     player_id: string;
     display_name: string;
+    headshot: string | null;
   };
 }) {
   return (
     <td className="px-5 py-4">
-      <a
+      <Link
         href={`/players/${leader.player_id}`}
-        className="font-black text-neutral-950 hover:text-red-700"
+        className="flex items-center gap-3 font-black text-neutral-950 hover:text-red-700"
       >
-        {leader.display_name}
-      </a>
+        <PlayerAvatar
+          name={leader.display_name}
+          headshot={leader.headshot}
+          size="sm"
+        />
+
+        <span>{leader.display_name}</span>
+      </Link>
     </td>
   );
 }
@@ -791,7 +798,7 @@ function FilterSelect({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full appearance-none rounded-sm border border-neutral-300 bg-white px-4 py-3 pr-10 font-semibold text-black outline-none transition focus:border-red-700 focus:ring-2 focus:ring-red-100 disabled:opacity-60"
+          className="field-control appearance-none px-4 py-3 pr-10 font-semibold disabled:opacity-60"
         >
           {children}
         </select>

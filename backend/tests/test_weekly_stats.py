@@ -142,6 +142,9 @@ class WeeklyStatsLoaderTests(unittest.TestCase):
             weekly_stats.nfl,
             "load_player_stats",
             return_value=dataframe,
+        ), patch.object(
+            weekly_stats,
+            "ensure_weekly_stats_dataset_available",
         ):
             records, summary = weekly_stats.load_weekly_stat_records(
                 seasons=[2025],

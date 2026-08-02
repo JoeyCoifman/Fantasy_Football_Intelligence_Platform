@@ -252,7 +252,7 @@ export default function PlayerAutocomplete({
 
   if (selectedPlayer) {
     return (
-      <div className="border border-red-300 bg-white p-4">
+      <div className="rounded-lg border border-red-200 bg-red-50/40 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-black uppercase tracking-wider text-red-700">
@@ -268,7 +268,7 @@ export default function PlayerAutocomplete({
             onClick={onClear}
             disabled={disabled}
             aria-label={`Remove ${selectedPlayer.display_name}`}
-            className="rounded-sm p-2 text-neutral-400 transition hover:bg-neutral-100 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={19} />
           </button>
@@ -318,14 +318,14 @@ export default function PlayerAutocomplete({
             disabled={disabled}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder={placeholder}
-            className="w-full rounded-sm border border-neutral-300 bg-white py-3 pl-10 pr-3 font-semibold text-black outline-none transition placeholder:font-normal placeholder:text-neutral-500 focus:border-red-700 focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+            className="field-control py-3 pl-10 pr-3 font-semibold placeholder:font-normal placeholder:text-neutral-500 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </div>
 
         <button
           type="submit"
           disabled={disabled || isSearching}
-          className="rounded-sm bg-neutral-950 px-4 py-3 font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg bg-neutral-900 px-4 py-3 font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSearching ? (
             <LoaderCircle className="animate-spin" size={19} />
@@ -348,7 +348,7 @@ export default function PlayerAutocomplete({
             type="button"
             onClick={() => selectPlayer(player)}
             disabled={disabled}
-            className="flex w-full items-center gap-3 border border-neutral-200 p-3 text-left transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3 text-left transition hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <PlayerAvatar
               name={player.display_name}

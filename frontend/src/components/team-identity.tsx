@@ -33,7 +33,7 @@ export function TeamLogo({
   return (
     <div
       className={[
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-white font-black text-neutral-950",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-white font-black text-neutral-950 shadow-sm",
         LOGO_SIZE_CLASSES[size],
       ].join(" ")}
       style={{
@@ -69,7 +69,7 @@ export function TeamBadge({
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-black text-white"
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-black text-white shadow-sm"
       style={{
         backgroundColor: metadata?.primaryColor ?? "#171717",
         color: metadata?.contrastColor ?? "#ffffff",

@@ -1,24 +1,21 @@
 import { ShieldCheck, Users } from "lucide-react";
+import { PageHeader } from "@/components/platform-ui";
 
 const rosterSlots = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "DST"];
 
 export default function MyTeamPage() {
   return (
     <section className="mx-auto max-w-6xl">
-      <p className="text-xs font-black uppercase tracking-wider text-red-700">
-        Roster
-      </p>
+      <PageHeader
+        eyebrow="Roster"
+        title="My Team"
+        description="Manage your fantasy roster and review team performance."
+      />
 
-      <h1 className="mt-2 text-3xl font-black text-neutral-950">My Team</h1>
-
-      <p className="mt-2 max-w-2xl text-neutral-600">
-        Manage your fantasy roster and review team performance.
-      </p>
-
-      <div className="mt-8 grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
-        <div className="bg-neutral-950 p-5 text-white shadow-sm">
+      <div className="mt-6 grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="rounded-lg bg-neutral-900 p-5 text-white shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="rounded-sm bg-red-700 p-2 text-white">
+            <div className="rounded-lg bg-red-700 p-2 text-white">
               <Users size={20} />
             </div>
             <h2 className="text-lg font-black text-white">Team Snapshot</h2>
@@ -30,9 +27,9 @@ export default function MyTeamPage() {
           </p>
         </div>
 
-        <div className="border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="surface p-5">
           <div className="flex items-center gap-3">
-            <div className="rounded-sm bg-neutral-950 p-2 text-white">
+            <div className="rounded-lg bg-neutral-900 p-2 text-white">
               <ShieldCheck size={20} />
             </div>
             <h2 className="text-lg font-black text-neutral-950">Lineup Slots</h2>
@@ -42,7 +39,7 @@ export default function MyTeamPage() {
             {rosterSlots.map((slot, index) => (
               <div
                 key={`${slot}-${index}`}
-                className="border border-neutral-200 bg-neutral-100 p-4"
+                className="rounded-lg border border-neutral-200 bg-neutral-50 p-4"
               >
                 <p className="text-xs font-black text-red-700">{slot}</p>
                 <p className="mt-2 text-sm font-black text-neutral-950">

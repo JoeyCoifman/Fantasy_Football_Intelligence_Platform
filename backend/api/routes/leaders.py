@@ -69,6 +69,7 @@ def base_leaderboard_statement(*columns):
         select(
             WeeklyFantasyStat.player_id,
             Player.display_name,
+            Player.headshot,
             position,
             team,
             count_games().label("games_played"),
@@ -79,6 +80,7 @@ def base_leaderboard_statement(*columns):
             WeeklyFantasyStat.player_id,
             Player.gsis_id,
             Player.display_name,
+            Player.headshot,
             Player.position,
         )
     )
@@ -126,6 +128,7 @@ def get_fantasy_leaders(
             rank=index,
             player_id=row.player_id,
             display_name=row.display_name,
+            headshot=row.headshot,
             position=row.position,
             team=row.team,
             games_played=int_value(row.games_played),
@@ -190,6 +193,7 @@ def get_passing_leaders(
             rank=index,
             player_id=row.player_id,
             display_name=row.display_name,
+            headshot=row.headshot,
             position=row.position,
             team=row.team,
             games_played=int_value(row.games_played),
@@ -255,6 +259,7 @@ def get_rushing_leaders(
             rank=index,
             player_id=row.player_id,
             display_name=row.display_name,
+            headshot=row.headshot,
             position=row.position,
             team=row.team,
             games_played=int_value(row.games_played),
@@ -321,6 +326,7 @@ def get_receiving_leaders(
             rank=index,
             player_id=row.player_id,
             display_name=row.display_name,
+            headshot=row.headshot,
             position=row.position,
             team=row.team,
             games_played=int_value(row.games_played),
@@ -369,6 +375,7 @@ def get_weekly_leaders(
         select(
             WeeklyFantasyStat.player_id,
             Player.display_name,
+            Player.headshot,
             WeeklyFantasyStat.position,
             WeeklyFantasyStat.team,
             WeeklyFantasyStat.opponent_team,
@@ -413,6 +420,7 @@ def get_weekly_leaders(
             rank=index,
             player_id=row.player_id,
             display_name=row.display_name,
+            headshot=row.headshot,
             position=row.position,
             team=row.team,
             opponent_team=row.opponent_team,

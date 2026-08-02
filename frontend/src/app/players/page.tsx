@@ -294,7 +294,7 @@ export default function PlayersPage() {
 
       <form
         onSubmit={submitSearch}
-        className="mt-4 border border-neutral-200 bg-white p-5 shadow-sm"
+        className="surface mt-5 p-5"
       >
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr]">
           <div>
@@ -320,7 +320,7 @@ export default function PlayersPage() {
                   setSearchTerm(event.target.value)
                 }
                 placeholder="Start typing Josh Allen, Mahomes..."
-                className="w-full rounded-sm border border-neutral-300 bg-white py-3 pl-12 pr-12 font-semibold text-black outline-none transition placeholder:font-normal placeholder:text-neutral-500 focus:border-red-700 focus:ring-2 focus:ring-red-100"
+                className="field-control py-3 pl-12 pr-12 font-semibold placeholder:font-normal placeholder:text-neutral-500"
               />
 
               {isLoading && (
@@ -352,7 +352,7 @@ export default function PlayersPage() {
               onChange={(event) =>
                 setSelectedTeam(event.target.value)
               }
-              className="w-full rounded-sm border border-neutral-300 bg-white px-4 py-3 font-semibold text-black outline-none transition focus:border-red-700 focus:ring-2 focus:ring-red-100 disabled:opacity-60"
+              className="field-control px-4 py-3 font-semibold disabled:opacity-60"
             >
               <option value="">
                 {isLoadingTeams
@@ -385,7 +385,7 @@ export default function PlayersPage() {
               onChange={(event) =>
                 setSelectedPosition(event.target.value)
               }
-              className="w-full rounded-sm border border-neutral-300 bg-white px-4 py-3 font-semibold text-black outline-none transition focus:border-red-700 focus:ring-2 focus:ring-red-100"
+              className="field-control px-4 py-3 font-semibold"
             >
               <option value="">All positions</option>
 
@@ -405,7 +405,7 @@ export default function PlayersPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-sm bg-red-700 px-6 py-3 font-black uppercase tracking-wide text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-700 px-6 py-3 font-black uppercase tracking-wide text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isLoading ? (
               <LoaderCircle
@@ -425,7 +425,7 @@ export default function PlayersPage() {
             type="button"
             onClick={resetFilters}
             disabled={isLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-sm border border-neutral-300 bg-white px-6 py-3 font-black uppercase tracking-wide text-neutral-700 transition hover:bg-neutral-100 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-6 py-3 font-black uppercase tracking-wide text-neutral-700 transition hover:bg-neutral-100 disabled:opacity-60"
           >
             <RotateCcw size={18} />
             Reset
@@ -459,7 +459,7 @@ export default function PlayersPage() {
           <Link
             key={player.gsis_id}
             href={`/players/${player.gsis_id}`}
-            className="flex items-center gap-4 border border-neutral-200 bg-white p-4 shadow-sm transition hover:border-red-300 hover:shadow-md"
+            className="surface flex items-center gap-4 p-4 transition hover:border-red-200 hover:shadow-md"
           >
             <PlayerAvatar
               name={player.display_name}

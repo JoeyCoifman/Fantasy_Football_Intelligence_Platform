@@ -205,8 +205,8 @@ export default function PlayerProfilePage() {
         Back to player search
       </Link>
 
-      <div className="mt-4 overflow-hidden border border-neutral-300 bg-white shadow-sm">
-        <div className="border-b-4 border-red-700 bg-neutral-950 px-5 py-7 text-white sm:px-8">
+      <div className="surface mt-4 overflow-hidden">
+        <div className="border-b border-neutral-800 bg-neutral-900 px-5 py-7 text-white sm:px-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
             <PlayerAvatar
               name={player.display_name}
@@ -234,7 +234,7 @@ export default function PlayerProfilePage() {
           </div>
         </div>
 
-        <div className="border-b border-neutral-200 p-5 lg:p-6">
+        <div className="border-b border-neutral-100 p-5 lg:p-6">
           <div>
             <p className="text-xs font-black uppercase tracking-wider text-red-700">
               {ACTIVE_SEASON} regular season
@@ -352,7 +352,7 @@ export default function PlayerProfilePage() {
           <ProfileField label="GSIS ID" value={player.gsis_id} />
         </div>
 
-        <div className="border-t border-neutral-200 px-5 py-5 lg:px-6">
+        <div className="border-t border-neutral-100 px-5 py-5 lg:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <TeamIdentity
               team={player.latest_team}
@@ -361,14 +361,14 @@ export default function PlayerProfilePage() {
 
             <Link
               href={`/compare`}
-              className="inline-flex items-center justify-center border border-neutral-300 bg-white px-5 py-3 text-sm font-black uppercase tracking-wide text-neutral-700 transition hover:border-red-400 hover:text-red-700"
+              className="inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-black uppercase tracking-wide text-neutral-700 transition hover:border-red-300 hover:text-red-700"
             >
               Open Player Comparison
             </Link>
           </div>
         </div>
 
-        <div className="border-t border-neutral-200 p-5 lg:p-6">
+        <div className="border-t border-neutral-100 p-5 lg:p-6">
           <h2 className="text-xl font-black text-neutral-950">
             Draft Information
           </h2>
@@ -396,7 +396,7 @@ export default function PlayerProfilePage() {
           </div>
         </div>
 
-        <div className="border-t border-neutral-200 p-5 lg:p-6">
+        <div className="border-t border-neutral-100 p-5 lg:p-6">
           <div>
             <p className="text-xs font-black uppercase tracking-wider text-red-700">
               {ACTIVE_SEASON} season
@@ -412,10 +412,10 @@ export default function PlayerProfilePage() {
               <EmptyState message="No weekly statistics are available for this player." />
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto border border-neutral-200">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200">
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <thead>
-                  <tr className="bg-neutral-950 text-xs font-black uppercase tracking-wider text-white">
+                  <tr className="bg-neutral-900 text-xs font-black uppercase tracking-wider text-white">
                     <th className="px-4 py-3">Week</th>
                     <th className="px-4 py-3">Matchup</th>
                     <th className="px-4 py-3">Pass Yds</th>
@@ -434,7 +434,7 @@ export default function PlayerProfilePage() {
                   {regularSeasonStats.map((record) => (
                     <tr
                       key={record.weekly_stat_id}
-                      className="border-b border-neutral-200 text-sm font-semibold text-neutral-800 hover:bg-neutral-100"
+                      className="border-b border-neutral-100 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
                     >
                       <td className="px-4 py-4 font-black">
                         {record.week}

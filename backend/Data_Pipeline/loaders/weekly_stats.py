@@ -5,11 +5,15 @@ from __future__ import annotations
 import argparse
 import math
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 import nflreadpy as nfl
+import requests
 
+from data_pipeline.certificates import configure_requests_ca_bundle
 from app.database import SessionLocal
+from data_pipeline.exceptions import DatasetNotAvailableYetError
 from data_pipeline.utils import bulk_upsert, chunk_records
 from models.game import Game
 from models.player import Player
@@ -19,6 +23,13 @@ from models.weekly_fantasy_stat import WeeklyFantasyStat
 
 DEFAULT_SEASON = 2025
 DEFAULT_BATCH_SIZE = 500
+DOWNLOAD_TIMEOUT_SECONDS = 20
+WEEKLY_STATS_URL_TEMPLATE = (
+    "https://github.com/nflverse/nflverse-data/releases/download/"
+    "stats_player/stats_player_week_{season}.parquet"
+)
+
+configure_requests_ca_bundle()
 
 SOURCE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "player_id": ("player_id",),
@@ -193,6 +204,65 @@ def clean_float(value: Any) -> float | None:
     return cleaned
 
 
+def determine_current_nfl_season(today: date | None = None) -> int:
+    """
+    Determine the NFL season using the updater's date rules.
+
+    January and February belong to the season that began during the
+    previous calendar year. March through December use the current year.
+    """
+    current_date = today or date.today()
+
+    if current_date.month <= 2:
+        return current_date.year - 1
+
+    return current_date.year
+
+
+def ensure_weekly_stats_dataset_available(season: int) -> None:
+    """Fail fast when the current-season weekly stats file is unpublished."""
+    url = WEEKLY_STATS_URL_TEMPLATE.format(season=season)
+
+    response = requests.head(
+        url,
+        allow_redirects=True,
+        timeout=DOWNLOAD_TIMEOUT_SECONDS,
+    )
+
+    if response.status_code != 404:
+        return
+
+    if season == determine_current_nfl_season():
+        raise DatasetNotAvailableYetError(
+            "Weekly player statistics for the current NFL season "
+            f"({season}) have not been published by nflverse yet: {url}"
+        )
+
+    raise ConnectionError(
+        "Historical weekly player statistics dataset was not found: "
+        f"{url}"
+    )
+
+
+def is_current_season_weekly_stats_404(
+    error: Exception,
+    seasons: list[int],
+) -> bool:
+    """Return True for nflreadpy-wrapped current-season weekly stats 404s."""
+    message = str(error)
+
+    if "404" not in message:
+        return False
+
+    current_season = determine_current_nfl_season()
+
+    return any(
+        season == current_season
+        and WEEKLY_STATS_URL_TEMPLATE.format(season=season) in message
+        for season in seasons
+    )
+
+
 def validate_source_columns(columns: list[str]) -> dict[str, str]:
     """Resolve model fields to NFLverse source columns."""
     available_columns = set(columns)
@@ -345,10 +415,23 @@ def load_weekly_stat_records(
     seasons = seasons or [DEFAULT_SEASON]
     print(f"Downloading NFLverse weekly player stats for seasons: {seasons}")
 
-    dataframe = nfl.load_player_stats(
-        seasons=seasons,
-        summary_level="week",
-    )
+    for season in seasons:
+        ensure_weekly_stats_dataset_available(season)
+
+    try:
+        dataframe = nfl.load_player_stats(
+            seasons=seasons,
+            summary_level="week",
+        )
+    except ConnectionError as error:
+        if is_current_season_weekly_stats_404(error, seasons):
+            raise DatasetNotAvailableYetError(
+                "Weekly player statistics for the current NFL season "
+                "have not been published by nflverse yet."
+            ) from error
+
+        raise
+
     resolved_columns = validate_source_columns(dataframe.columns)
     reference_data = reference_data or load_reference_data(seasons)
     summary = TransformSummary(source_rows=dataframe.height)

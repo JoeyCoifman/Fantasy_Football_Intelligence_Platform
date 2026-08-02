@@ -13,19 +13,19 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="border-b-4 border-neutral-950 bg-white px-5 py-4 shadow-sm">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="surface overflow-hidden">
+      <div className="flex flex-col gap-4 border-b border-neutral-100 bg-[linear-gradient(180deg,#ffffff,#f8fafc)] px-5 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
         <div>
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             {eyebrow}
           </p>
 
-          <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-950">
+          <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl">
             {title}
           </h1>
 
           {description && (
-            <p className="mt-1 max-w-3xl text-sm text-neutral-600">
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-600">
               {description}
             </p>
           )}
@@ -47,14 +47,14 @@ export function SectionHeader({
   aside?: ReactNode;
 }) {
   return (
-    <div className="border-b border-neutral-200 px-5 py-5">
+    <div className="border-b border-neutral-100 px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             {eyebrow}
           </p>
 
-          <h2 className="mt-1 text-2xl font-black text-neutral-950">
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-neutral-950">
             {title}
           </h2>
         </div>
@@ -67,7 +67,7 @@ export function SectionHeader({
 
 export function LoadingState({ label }: { label: string }) {
   return (
-    <div className="flex min-h-64 items-center justify-center border border-neutral-200 bg-white">
+    <div className="surface flex min-h-64 items-center justify-center">
       <div className="flex items-center gap-3 font-semibold text-neutral-600">
         <LoaderCircle className="animate-spin" size={24} />
         {label}
@@ -78,7 +78,7 @@ export function LoadingState({ label }: { label: string }) {
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <div className="border border-red-200 bg-red-50 p-5 font-semibold text-red-700">
+    <div className="rounded-lg border border-red-200 bg-red-50 p-5 font-semibold text-red-700 shadow-sm">
       {message}
     </div>
   );
@@ -86,7 +86,7 @@ export function ErrorState({ message }: { message: string }) {
 
 export function EmptyState({ message }: { message: string }) {
   return (
-    <div className="border border-dashed border-neutral-300 bg-white p-10 text-center font-semibold text-neutral-500">
+    <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center font-semibold text-neutral-500 shadow-sm">
       {message}
     </div>
   );
@@ -103,13 +103,13 @@ export function StatCard({
 }) {
   const toneClassName =
     tone === "dark"
-      ? "border-neutral-950 bg-neutral-950 text-white"
+      ? "border-neutral-900 bg-neutral-900 text-white shadow-neutral-900/10"
       : tone === "red"
-        ? "border-red-700 bg-red-700 text-white"
-        : "border-neutral-200 bg-neutral-100 text-neutral-950";
+        ? "border-red-700 bg-red-700 text-white shadow-red-900/10"
+        : "border-neutral-200 bg-white text-neutral-950";
 
   return (
-    <div className={["border p-4", toneClassName].join(" ")}>
+    <div className={["rounded-lg border p-4 shadow-sm", toneClassName].join(" ")}>
       <p
         className={[
           "text-xs font-black uppercase tracking-wider",
@@ -132,7 +132,7 @@ export function FieldCard({
   value: string;
 }) {
   return (
-    <div className="bg-neutral-100 p-4">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <p className="text-xs font-black uppercase tracking-wider text-neutral-500">
         {label}
       </p>
@@ -153,13 +153,13 @@ export function StatusBadge({
     tone === "red"
       ? "bg-red-700 text-white"
       : tone === "light"
-        ? "bg-white text-neutral-950"
-        : "bg-neutral-950 text-white";
+        ? "border border-white/30 bg-white/95 text-neutral-950"
+        : "bg-neutral-900 text-white";
 
   return (
     <span
       className={[
-        "inline-flex items-center px-3 py-1 text-xs font-black uppercase tracking-wide",
+        "inline-flex items-center rounded-full px-3 py-1 text-xs font-black uppercase tracking-wide",
         toneClassName,
       ].join(" ")}
     >

@@ -4,20 +4,31 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Iterable
+from datetime import date
 from math import isnan
 from typing import Any
 
 import nflreadpy as nfl
+import requests
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
+from data_pipeline.certificates import configure_requests_ca_bundle
+from data_pipeline.exceptions import DatasetNotAvailableYetError
 from models.game import Game
 from models.play import Play
 
 
 DEFAULT_BATCH_SIZE = 1000
+DOWNLOAD_TIMEOUT_SECONDS = 20
+PLAY_BY_PLAY_URL_TEMPLATE = (
+    "https://github.com/nflverse/nflverse-data/releases/download/"
+    "pbp/play_by_play_{season}.parquet"
+)
+
+configure_requests_ca_bundle()
 
 
 def clean_value(value: Any) -> Any:
@@ -94,6 +105,65 @@ def clean_boolean(value: Any) -> bool:
         "yes",
         "y",
     }
+
+
+def determine_current_nfl_season(today: date | None = None) -> int:
+    """
+    Determine the NFL season using the updater's date rules.
+
+    January and February belong to the season that began during the
+    previous calendar year. March through December use the current year.
+    """
+    current_date = today or date.today()
+
+    if current_date.month <= 2:
+        return current_date.year - 1
+
+    return current_date.year
+
+
+def ensure_play_by_play_dataset_available(season: int) -> None:
+    """Fail fast when the current-season play-by-play file is unpublished."""
+    url = PLAY_BY_PLAY_URL_TEMPLATE.format(season=season)
+
+    response = requests.head(
+        url,
+        allow_redirects=True,
+        timeout=DOWNLOAD_TIMEOUT_SECONDS,
+    )
+
+    if response.status_code != 404:
+        return
+
+    if season == determine_current_nfl_season():
+        raise DatasetNotAvailableYetError(
+            "Play-by-play data for the current NFL season "
+            f"({season}) have not been published by nflverse yet: {url}"
+        )
+
+    raise ConnectionError(
+        "Historical play-by-play dataset was not found: "
+        f"{url}"
+    )
+
+
+def is_current_season_play_by_play_404(
+    error: Exception,
+    seasons: list[int],
+) -> bool:
+    """Return True for nflreadpy-wrapped current-season PBP 404s."""
+    message = str(error)
+
+    if "404" not in message:
+        return False
+
+    current_season = determine_current_nfl_season()
+
+    return any(
+        season == current_season
+        and PLAY_BY_PLAY_URL_TEMPLATE.format(season=season) in message
+        for season in seasons
+    )
 
 
 def first_non_empty(*values: Any) -> str | None:
@@ -257,7 +327,20 @@ def load_plays(
     """Load play-by-play rows for one or more seasons."""
     print(f"Loading play-by-play for seasons: {seasons}")
 
-    dataframe = nfl.load_pbp(seasons)
+    for season in seasons:
+        ensure_play_by_play_dataset_available(season)
+
+    try:
+        dataframe = nfl.load_pbp(seasons)
+    except ConnectionError as error:
+        if is_current_season_play_by_play_404(error, seasons):
+            raise DatasetNotAvailableYetError(
+                "Play-by-play data for the current NFL season have "
+                "not been published by nflverse yet."
+            ) from error
+
+        raise
+
     print(f"Source shape: {dataframe.shape}")
 
     database: Session = SessionLocal()
