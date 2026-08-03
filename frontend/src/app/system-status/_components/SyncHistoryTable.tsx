@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatDuration,
   formatNumber,
+  getSkippedStepCount,
 } from "../status-utils";
 import type { DataSyncRunSummary } from "../types";
 import { TableSkeleton } from "./LoadingSkeleton";
@@ -61,12 +62,14 @@ export function SyncHistoryTable({
                 <th className="px-5 py-4">Finished</th>
                 <th className="px-5 py-4">Duration</th>
                 <th className="px-5 py-4">Successful Steps</th>
+                <th className="px-5 py-4">Skipped Steps</th>
                 <th className="px-5 py-4">Failed Steps</th>
               </tr>
             </thead>
             <tbody>
               {runs.map((run) => {
                 const isSelected = run.id === selectedRunId;
+                const skippedSteps = getSkippedStepCount(run);
 
                 return (
                   <tr
@@ -106,6 +109,9 @@ export function SyncHistoryTable({
                     </td>
                     <td className="px-5 py-4 font-black text-emerald-700">
                       {run.successful_steps}
+                    </td>
+                    <td className="px-5 py-4 font-black text-sky-700">
+                      {skippedSteps}
                     </td>
                     <td className="px-5 py-4 font-black text-red-700">
                       {run.failed_steps}

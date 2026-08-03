@@ -39,6 +39,7 @@ const POSITION_OPTIONS = [
   { value: "FB", label: "Fullback" },
   { value: "WR", label: "Wide Receiver" },
   { value: "TE", label: "Tight End" },
+  { value: "DST", label: "Team Defense" },
   { value: "K", label: "Kicker" },
   { value: "P", label: "Punter" },
   { value: "DE", label: "Defensive End" },
@@ -157,6 +158,7 @@ export default function PlayersPage() {
           season: ACTIVE_SEASON.toString(),
           page: "1",
           page_size: "50",
+          include_team_defenses: "true",
         });
 
         if (hasName) {
@@ -288,8 +290,8 @@ export default function PlayersPage() {
     <section className="mx-auto max-w-6xl">
       <PageHeader
         eyebrow="Player Database"
-        title="Player Search"
-        description="Start typing a player name or filter by NFL team and position."
+        title="Player and Defense Search"
+        description="Start typing a player name, NFL team, or team defense and filter by team or position."
       />
 
       <form
@@ -302,7 +304,7 @@ export default function PlayersPage() {
               htmlFor="player-search"
               className="mb-2 block text-sm font-black text-neutral-700"
             >
-              Player name
+              Player or team defense
             </label>
 
             <div className="relative">
@@ -319,7 +321,7 @@ export default function PlayersPage() {
                 onChange={(event) =>
                   setSearchTerm(event.target.value)
                 }
-                placeholder="Start typing Josh Allen, Mahomes..."
+                placeholder="Start typing Josh Allen, Chiefs, Dolphins defense..."
                 className="field-control py-3 pl-12 pr-12 font-semibold placeholder:font-normal placeholder:text-neutral-500"
               />
 
@@ -332,8 +334,8 @@ export default function PlayersPage() {
             </div>
 
             <p className="mt-2 text-xs font-semibold text-neutral-500">
-              Suggestions appear after entering at least two
-              letters.
+              Suggestions include players and fantasy team
+              defenses after entering at least two letters.
             </p>
           </div>
 
@@ -418,7 +420,7 @@ export default function PlayersPage() {
 
             {isLoading
               ? "Searching..."
-              : "Search Players"}
+              : "Search"}
           </button>
 
           <button
@@ -442,7 +444,7 @@ export default function PlayersPage() {
       {!error && totalPlayers > 0 && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-neutral-600">
-            Found {totalPlayers} matching player
+            Found {totalPlayers} matching result
             {totalPlayers === 1 ? "" : "s"}.
           </p>
 
@@ -476,21 +478,26 @@ export default function PlayersPage() {
                 {player.position ?? "Unknown position"}
                 {" / "}
                 <TeamBadge team={player.latest_team} showName />
-                {player.jersey_number !== null
+                {player.jersey_number !== null &&
+                player.position !== "DST"
                   ? ` / #${player.jersey_number}`
                   : ""}
               </p>
 
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">
                 {player.college_name ??
-                  "College unavailable"}
+                  (player.position === "DST"
+                    ? "Team defense"
+                    : "College unavailable")}
                 {" / "}
-                GSIS: {player.gsis_id}
+                ID: {player.gsis_id}
               </p>
             </div>
 
             <span className="hidden text-sm font-black uppercase text-red-700 sm:block">
-              View Profile
+              {player.position === "DST"
+                ? "View Defense"
+                : "View Profile"}
             </span>
           </Link>
         ))}
@@ -501,7 +508,7 @@ export default function PlayersPage() {
         hasSearched &&
         totalPlayers === 0 && (
           <div className="mt-4">
-            <EmptyState message="No players matched those filters." />
+            <EmptyState message="No players or team defenses matched those filters." />
           </div>
         )}
     </section>

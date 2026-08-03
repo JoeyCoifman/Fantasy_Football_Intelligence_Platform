@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div className="surface overflow-hidden">
       <div className="flex flex-col gap-4 border-b border-neutral-100 bg-[linear-gradient(180deg,#ffffff,#f8fafc)] px-5 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             {eyebrow}
           </p>
@@ -31,7 +31,7 @@ export function PageHeader({
           )}
         </div>
 
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="min-w-0 shrink-0">{action}</div>}
       </div>
     </div>
   );
@@ -49,7 +49,7 @@ export function SectionHeader({
   return (
     <div className="border-b border-neutral-100 px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-black uppercase tracking-wider text-red-700">
             {eyebrow}
           </p>
@@ -59,7 +59,7 @@ export function SectionHeader({
           </h2>
         </div>
 
-        {aside}
+        {aside && <div className="min-w-0">{aside}</div>}
       </div>
     </div>
   );

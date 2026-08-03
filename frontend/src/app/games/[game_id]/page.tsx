@@ -399,7 +399,13 @@ export default function GameDetailsPage() {
   );
 
   useEffect(() => {
-    void loadGameDetails(true);
+    const initialLoadTimer = window.setTimeout(() => {
+      void loadGameDetails(true);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(initialLoadTimer);
+    };
   }, [loadGameDetails]);
 
   const shouldAutoRefresh =

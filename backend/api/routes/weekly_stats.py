@@ -9,10 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from models.player import Player
+from models.team import Team
 from models.weekly_fantasy_stat import WeeklyFantasyStat
 from schemas.weekly_stat import (
     PaginatedWeeklyStatsResponse,
     PlayerWeeklyStatsResponse,
+    WeeklyFantasyStatResponse,
 )
 
 
@@ -153,6 +155,30 @@ def get_player_weekly_stats(
     ),
 ) -> PlayerWeeklyStatsResponse:
     """Return weekly fantasy statistics for one player."""
+    team_defense_abbr = parse_team_defense_id(gsis_id)
+
+    if team_defense_abbr:
+        team = database.get(Team, team_defense_abbr)
+
+        if team is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Team defense not found.",
+            )
+
+        records = build_team_defense_weekly_stats(
+            database=database,
+            team_abbr=team_defense_abbr,
+            season=season,
+        )
+
+        return PlayerWeeklyStatsResponse(
+            player_id=gsis_id,
+            season=season,
+            total_records=len(records),
+            records=records,
+        )
+
     player = database.get(Player, gsis_id)
 
     if player is None:
@@ -187,3 +213,145 @@ def get_player_weekly_stats(
         total_records=len(records),
         records=records,
     )
+
+
+def build_team_defense_weekly_stats(
+    *,
+    database: Session,
+    team_abbr: str,
+    season: int | None,
+) -> list[WeeklyFantasyStatResponse]:
+    """Aggregate weekly opponent production allowed by a team defense."""
+    filters = [
+        WeeklyFantasyStat.opponent_team == team_abbr,
+    ]
+
+    if season is not None:
+        filters.append(
+            WeeklyFantasyStat.season == season
+        )
+
+    statement = (
+        select(
+            WeeklyFantasyStat.game_id.label("game_id"),
+            WeeklyFantasyStat.season.label("season"),
+            WeeklyFantasyStat.week.label("week"),
+            WeeklyFantasyStat.season_type.label("season_type"),
+            WeeklyFantasyStat.team.label("offense_team"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.attempts),
+                0,
+            ).label("attempts"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.completions),
+                0,
+            ).label("completions"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.passing_yards),
+                0,
+            ).label("passing_yards"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.passing_tds),
+                0,
+            ).label("passing_tds"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.passing_interceptions),
+                0,
+            ).label("passing_interceptions"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.carries),
+                0,
+            ).label("carries"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.rushing_yards),
+                0,
+            ).label("rushing_yards"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.rushing_tds),
+                0,
+            ).label("rushing_tds"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.targets),
+                0,
+            ).label("targets"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.receptions),
+                0,
+            ).label("receptions"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.receiving_yards),
+                0,
+            ).label("receiving_yards"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.receiving_tds),
+                0,
+            ).label("receiving_tds"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.fantasy_points),
+                0,
+            ).label("fantasy_points"),
+            func.coalesce(
+                func.sum(WeeklyFantasyStat.fantasy_points_ppr),
+                0,
+            ).label("fantasy_points_ppr"),
+        )
+        .where(*filters)
+        .group_by(
+            WeeklyFantasyStat.game_id,
+            WeeklyFantasyStat.season,
+            WeeklyFantasyStat.week,
+            WeeklyFantasyStat.season_type,
+            WeeklyFantasyStat.team,
+        )
+        .order_by(
+            WeeklyFantasyStat.season,
+            WeeklyFantasyStat.week,
+        )
+    )
+
+    rows = database.execute(statement).all()
+
+    return [
+        WeeklyFantasyStatResponse(
+            weekly_stat_id=-(index + 1),
+            player_id=f"TEAM-DEF-{team_abbr}",
+            game_id=row.game_id,
+            season=row.season,
+            week=row.week,
+            season_type=row.season_type,
+            team=team_abbr,
+            opponent_team=row.offense_team,
+            position="DST",
+            attempts=int(row.attempts or 0),
+            completions=int(row.completions or 0),
+            passing_yards=float(row.passing_yards or 0),
+            passing_tds=int(row.passing_tds or 0),
+            passing_interceptions=int(row.passing_interceptions or 0),
+            carries=int(row.carries or 0),
+            rushing_yards=float(row.rushing_yards or 0),
+            rushing_tds=int(row.rushing_tds or 0),
+            targets=int(row.targets or 0),
+            receptions=int(row.receptions or 0),
+            receiving_yards=float(row.receiving_yards or 0),
+            receiving_tds=int(row.receiving_tds or 0),
+            fantasy_points=float(row.fantasy_points or 0),
+            fantasy_points_ppr=float(row.fantasy_points_ppr or 0),
+        )
+        for index, row in enumerate(rows)
+    ]
+
+
+def parse_team_defense_id(gsis_id: str) -> str | None:
+    """Return the team abbreviation from a synthetic team-defense ID."""
+    normalized_id = gsis_id.strip().upper()
+
+    if not normalized_id.startswith("TEAM-DEF-"):
+        return None
+
+    team_abbr = normalized_id.replace(
+        "TEAM-DEF-",
+        "",
+        1,
+    )
+
+    return team_abbr or None

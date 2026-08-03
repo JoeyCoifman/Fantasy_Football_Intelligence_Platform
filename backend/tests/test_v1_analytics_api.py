@@ -17,8 +17,14 @@ from api.routes.leaders import (
     get_rushing_leaders,
     get_weekly_leaders,
 )
-from api.routes.players import compare_players, get_player_season_summary
+from api.routes.players import (
+    compare_players,
+    get_player,
+    get_player_season_summary,
+    list_players,
+)
 from api.routes.teams import get_team_fantasy_summary
+from api.routes.weekly_stats import get_player_weekly_stats
 from app.database import Base
 from models.game import Game
 from models.player import Player
@@ -355,6 +361,59 @@ class AnalyticsApiTests(unittest.TestCase):
         self.assertEqual(missing_team.exception.status_code, 404)
         self.assertEqual(missing_player.exception.status_code, 404)
         self.assertEqual(missing_team_summary.exception.status_code, 404)
+
+    def test_player_search_can_include_team_defenses(self):
+        payload = list_players(
+            database=self.database,
+            page=1,
+            page_size=10,
+            search="chiefs",
+            team=None,
+            position=None,
+            status=None,
+            include_team_defenses=True,
+            season=2025,
+        )
+
+        self.assertEqual(payload.players[0].gsis_id, "TEAM-DEF-KC")
+        self.assertEqual(payload.players[0].display_name, "Kansas City Chiefs Defense")
+        self.assertEqual(payload.players[0].position, "DST")
+        self.assertEqual(payload.players[0].latest_team, "KC")
+
+    def test_player_search_team_defenses_support_common_chiefs_typo(self):
+        payload = list_players(
+            database=self.database,
+            page=1,
+            page_size=10,
+            search="cheifs",
+            team=None,
+            position=None,
+            status=None,
+            include_team_defenses=True,
+            season=2025,
+        )
+
+        self.assertEqual(len(payload.players), 1)
+        self.assertEqual(payload.players[0].gsis_id, "TEAM-DEF-KC")
+
+    def test_team_defense_profile_and_weekly_allowed_stats(self):
+        defense = get_player(
+            gsis_id="TEAM-DEF-MIA",
+            database=self.database,
+        )
+        weekly = get_player_weekly_stats(
+            gsis_id="TEAM-DEF-MIA",
+            database=self.database,
+            season=2025,
+        )
+
+        self.assertEqual(defense.gsis_id, "TEAM-DEF-MIA")
+        self.assertEqual(defense.display_name, "Miami Dolphins Defense")
+        self.assertEqual(defense.position, "DST")
+        self.assertEqual(weekly.player_id, "TEAM-DEF-MIA")
+        self.assertEqual(weekly.total_records, 3)
+        self.assertEqual(weekly.records[0].team, "MIA")
+        self.assertEqual(weekly.records[0].opponent_team, "BUF")
 
 
 if __name__ == "__main__":

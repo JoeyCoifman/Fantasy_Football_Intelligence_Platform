@@ -31,6 +31,10 @@ export default function PlayerProfilePage() {
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStat[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const isTeamDefenseProfile =
+    gsisId.toUpperCase().startsWith(
+      "TEAM-DEF-",
+    );
 
   useEffect(() => {
     async function loadPlayerProfile() {
@@ -171,7 +175,11 @@ export default function PlayerProfilePage() {
       <div className="flex min-h-[50vh] items-center justify-center">
         <div className="flex items-center gap-3 text-neutral-600">
           <LoaderCircle className="animate-spin" size={24} />
-          Loading player profile...
+          Loading{" "}
+          {isTeamDefenseProfile
+            ? "team defense"
+            : "player"}{" "}
+          profile...
         </div>
       </div>
     );
@@ -189,7 +197,14 @@ export default function PlayerProfilePage() {
         </Link>
 
         <div className="mt-4">
-          <ErrorState message={error || "Player not found."} />
+          <ErrorState
+            message={
+              error ||
+              (isTeamDefenseProfile
+                ? "Team defense not found."
+                : "Player not found.")
+            }
+          />
         </div>
       </section>
     );
@@ -223,7 +238,8 @@ export default function PlayerProfilePage() {
 
               <div className="mt-3 flex flex-wrap items-center gap-2 text-base font-semibold text-neutral-200">
                 <span>{player.position ?? "Unknown position"}</span>
-                {player.jersey_number !== null && (
+                {player.jersey_number !== null &&
+                  !isTeamDefenseProfile && (
                   <span>/ #{player.jersey_number}</span>
                 )}
                 {player.status && (
@@ -241,18 +257,28 @@ export default function PlayerProfilePage() {
             </p>
 
             <h2 className="mt-1 text-2xl font-black text-neutral-950">
-              Fantasy Summary
+              {isTeamDefenseProfile
+                ? "Defensive Matchup Summary"
+                : "Fantasy Summary"}
             </h2>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="PPR Fantasy Points"
+              label={
+                isTeamDefenseProfile
+                  ? "Opponent PPR Points"
+                  : "PPR Fantasy Points"
+              }
               value={seasonSummary.totalFantasyPointsPpr.toFixed(1)}
             />
 
             <StatCard
-              label="Fantasy Points/Game"
+              label={
+                isTeamDefenseProfile
+                  ? "Opponent PPR/Game"
+                  : "Fantasy Points/Game"
+              }
               value={seasonSummary.fantasyPointsPerGame.toFixed(1)}
             />
 
@@ -262,45 +288,85 @@ export default function PlayerProfilePage() {
             />
 
             <StatCard
-              label="Passing Yards"
+              label={
+                isTeamDefenseProfile
+                  ? "Pass Yards Allowed"
+                  : "Passing Yards"
+              }
               value={seasonSummary.passingYards.toLocaleString()}
             />
 
             <StatCard
-              label="Passing TDs"
+              label={
+                isTeamDefenseProfile
+                  ? "Pass TDs Allowed"
+                  : "Passing TDs"
+              }
               value={seasonSummary.passingTouchdowns.toString()}
             />
 
             <StatCard
-              label="Interceptions"
+              label={
+                isTeamDefenseProfile
+                  ? "INTs Thrown Against"
+                  : "Interceptions"
+              }
               value={seasonSummary.passingInterceptions.toString()}
             />
 
             <StatCard
-              label="Rushing Yards"
+              label={
+                isTeamDefenseProfile
+                  ? "Rush Yards Allowed"
+                  : "Rushing Yards"
+              }
               value={seasonSummary.rushingYards.toLocaleString()}
             />
 
             <StatCard
-              label="Rushing TDs"
+              label={
+                isTeamDefenseProfile
+                  ? "Rush TDs Allowed"
+                  : "Rushing TDs"
+              }
               value={seasonSummary.rushingTouchdowns.toString()}
             />
 
             <StatCard
-              label="Receptions"
+              label={
+                isTeamDefenseProfile
+                  ? "Receptions Allowed"
+                  : "Receptions"
+              }
               value={seasonSummary.receptions.toString()}
             />
 
             <StatCard
-              label="Receiving Yards"
+              label={
+                isTeamDefenseProfile
+                  ? "Receiving Yards Allowed"
+                  : "Receiving Yards"
+              }
               value={seasonSummary.receivingYards.toLocaleString()}
             />
 
             <StatCard
-              label="Receiving TDs"
+              label={
+                isTeamDefenseProfile
+                  ? "Receiving TDs Allowed"
+                  : "Receiving TDs"
+              }
               value={seasonSummary.receivingTouchdowns.toString()}
             />
           </div>
+          {isTeamDefenseProfile && (
+            <p className="mt-4 text-sm font-semibold leading-6 text-neutral-500">
+              Defensive stats are calculated from opponent offensive
+              production recorded against this team. Dedicated DST scoring
+              categories such as sacks, defensive touchdowns, and points
+              allowed are not yet available in the weekly fantasy table.
+            </p>
+          )}
         </div>
 
         <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 lg:p-6">
@@ -316,7 +382,11 @@ export default function PlayerProfilePage() {
 
           <ProfileField
             label="College"
-            value={player.college_name ?? "Unavailable"}
+            value={
+              isTeamDefenseProfile
+                ? "Team defense"
+                : (player.college_name ?? "Unavailable")
+            }
           />
 
           <ProfileField
@@ -359,16 +429,19 @@ export default function PlayerProfilePage() {
               label="Current Team"
             />
 
-            <Link
-              href={`/compare`}
-              className="inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-black uppercase tracking-wide text-neutral-700 transition hover:border-red-300 hover:text-red-700"
-            >
-              Open Player Comparison
-            </Link>
+            {!isTeamDefenseProfile && (
+              <Link
+                href={`/compare`}
+                className="inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-black uppercase tracking-wide text-neutral-700 transition hover:border-red-300 hover:text-red-700"
+              >
+                Open Player Comparison
+              </Link>
+            )}
           </div>
         </div>
 
-        <div className="border-t border-neutral-100 p-5 lg:p-6">
+        {!isTeamDefenseProfile && (
+          <div className="border-t border-neutral-100 p-5 lg:p-6">
           <h2 className="text-xl font-black text-neutral-950">
             Draft Information
           </h2>
@@ -395,6 +468,7 @@ export default function PlayerProfilePage() {
             />
           </div>
         </div>
+        )}
 
         <div className="border-t border-neutral-100 p-5 lg:p-6">
           <div>
@@ -403,13 +477,21 @@ export default function PlayerProfilePage() {
             </p>
 
             <h2 className="mt-1 text-2xl font-black text-neutral-950">
-              Weekly Game Log
+              {isTeamDefenseProfile
+                ? "Weekly Defensive Game Log"
+                : "Weekly Game Log"}
             </h2>
           </div>
 
           {regularSeasonStats.length === 0 ? (
             <div className="mt-4">
-              <EmptyState message="No weekly statistics are available for this player." />
+              <EmptyState
+                message={
+                  isTeamDefenseProfile
+                    ? "No weekly defensive matchup statistics are available for this team."
+                    : "No weekly statistics are available for this player."
+                }
+              />
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200">
@@ -418,15 +500,47 @@ export default function PlayerProfilePage() {
                   <tr className="bg-neutral-900 text-xs font-black uppercase tracking-wider text-white">
                     <th className="px-4 py-3">Week</th>
                     <th className="px-4 py-3">Matchup</th>
-                    <th className="px-4 py-3">Pass Yds</th>
-                    <th className="px-4 py-3">Pass TD</th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Pass Yds Allowed"
+                        : "Pass Yds"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Pass TD Allowed"
+                        : "Pass TD"}
+                    </th>
                     <th className="px-4 py-3">INT</th>
-                    <th className="px-4 py-3">Rush Yds</th>
-                    <th className="px-4 py-3">Rush TD</th>
-                    <th className="px-4 py-3">Receptions</th>
-                    <th className="px-4 py-3">Rec Yds</th>
-                    <th className="px-4 py-3">Rec TD</th>
-                    <th className="px-4 py-3">PPR Points</th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Rush Yds Allowed"
+                        : "Rush Yds"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Rush TD Allowed"
+                        : "Rush TD"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Rec Allowed"
+                        : "Receptions"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Rec Yds Allowed"
+                        : "Rec Yds"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Rec TD Allowed"
+                        : "Rec TD"}
+                    </th>
+                    <th className="px-4 py-3">
+                      {isTeamDefenseProfile
+                        ? "Opponent PPR"
+                        : "PPR Points"}
+                    </th>
                   </tr>
                 </thead>
 

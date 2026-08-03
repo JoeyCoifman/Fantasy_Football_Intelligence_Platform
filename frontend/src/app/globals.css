@@ -105,4 +105,27 @@ textarea::placeholder {
     border-color: #b91c1c;
     box-shadow: 0 0 0 3px rgb(254 226 226 / 0.9);
   }
+
+  .nav-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #334155 #0d1428;
+  }
+
+  .nav-scrollbar::-webkit-scrollbar {
+    height: 7px;
+  }
+
+  .nav-scrollbar::-webkit-scrollbar-track {
+    background: #0d1428;
+    border-radius: 999px;
+  }
+
+  .nav-scrollbar::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 999px;
+  }
+
+  .nav-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+  }
 }
