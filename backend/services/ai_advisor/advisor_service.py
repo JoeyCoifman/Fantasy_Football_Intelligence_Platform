@@ -861,7 +861,7 @@ class AIAdvisorService:
                 ),
             },
 
-            "current_injury": get_player_injury(player_id),
+            "current_injury": get_player_injury(player_id, database=self.database),
             "projection": (
                 self._compact_projection_context(
                     player_id=player_id,

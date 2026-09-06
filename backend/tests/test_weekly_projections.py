@@ -19,6 +19,13 @@ def test_availability(player, expected):
     assert availability(player)[0] == expected
 
 
+@pytest.mark.parametrize("placeholder", ["NA", "N/A", "none", "null", "unknown", "-"])
+def test_placeholder_designation_preserves_reported_injury(placeholder):
+    player = {"status": "Active", "team": "GB", "injury_status": placeholder}
+    assert availability(player) == ("no_injury_reported", "No injury reported")
+    assert availability({**player, "injury_body_part": "Groin"}) == ("injured", "Injury reported")
+
+
 def test_missing_and_nonfinite_points_are_not_zero():
     for value in [None, float("nan"), float("inf"), True, "missing"]:
         assert numeric(value) is None

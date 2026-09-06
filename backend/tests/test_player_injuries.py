@@ -10,6 +10,7 @@ from services import player_injuries as injuries
 
 @pytest.fixture(autouse=True)
 def isolated_feed(monkeypatch):
+    monkeypatch.setattr(injuries, "load_player_id_crosswalk", lambda: [])
     monkeypatch.setattr(injuries, "_index", {})
     monkeypatch.setattr(injuries, "_checked_at", None)
     monkeypatch.setattr(injuries, "_retry_at", 0)
@@ -69,9 +70,26 @@ def test_ai_compact_context_includes_injury_evidence(monkeypatch):
     from services.ai_advisor import advisor_service
 
     report = injuries.injury_report({"injury_status": "Out", "injury_body_part": "Ankle"}, None)
-    monkeypatch.setattr(advisor_service, "get_player_injury", lambda player_id: report)
+    monkeypatch.setattr(advisor_service, "get_player_injury", lambda player_id, **kwargs: report)
     service = object.__new__(AIAdvisorService)
+    service.database = MagicMock()
     service.context = MagicMock()
     service._compact_projection_context = lambda **kwargs: {}
     evidence = service._compact_player_context(player_id="id", season=2026, week=1, scoring_format="ppr")
     assert evidence["current_injury"] == report
+
+
+def test_jacobs_whitespace_id_matches_profile_and_ai(monkeypatch):
+    checked = datetime.now(timezone.utc)
+    monkeypatch.setattr(injuries, "fetch_cached", lambda *args: ({
+        "5850": {"gsis_id": " 00-0035700", "full_name": "Josh Jacobs",
+                 "status": "Active", "team": "GB", "injury_status": "NA",
+                 "injury_body_part": "Groin"},
+    }, checked))
+    player = SimpleNamespace(gsis_id="00-0035700")
+    injuries.attach_player_injuries([player])
+    assert player.injury["availability"] == "injured"
+    assert player.injury["label"] == "Injury reported"
+    assert player.injury["body_part"] == "Groin"
+    assert injuries.get_player_injury("00-0035700") == player.injury
+    assert injuries.get_player_injury(" 00-0035700 ") == player.injury

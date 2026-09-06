@@ -6,11 +6,15 @@ from threading import Lock
 import time
 
 import requests
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from Data_Pipeline.certificates import configure_requests_ca_bundle
 from models.game import Game
 from models.player import Player
+from services.player_availability import (
+    availability, build_player_index, enrich_player_ids, load_player_id_crosswalk,
+    match_player_record, provider_text,
+)
 
 
 _cache: dict[str, tuple[float, datetime, object]] = {}
@@ -32,22 +36,6 @@ def fetch_cached(url: str, ttl: int):
         fetched = datetime.now(timezone.utc)
         _cache[url] = (time.monotonic(), fetched, data)
         return data, fetched
-
-
-def availability(player: dict) -> tuple[str, str]:
-    injury = str(player.get("injury_status") or "").strip()
-    roster = str(player.get("status") or "").strip()
-    if injury.lower() in {"out", "ir", "injured reserve", "pup", "suspended"}:
-        return "not_playing", injury
-    if roster.lower() in {"injured reserve", "ir", "pup", "physically unable to perform", "suspended", "inactive", "retired"}:
-        return "not_playing", roster
-    if injury:
-        return "injured", injury
-    if player.get("injury_body_part") or player.get("practice_participation") in {"DNP", "Limited"}:
-        return "injured", "Injury reported"
-    if roster.lower() == "active" and player.get("team"):
-        return "no_injury_reported", "No injury reported"
-    return "unknown", "Status unknown"
 
 
 def numeric(value):
@@ -79,6 +67,8 @@ def get_weekly_projections(database, season: int, week: int, scoring: str) -> di
     )
     if not isinstance(players, dict) or not isinstance(rows, list):
         raise ValueError("Unexpected projection provider response")
+    players = {sid: p for sid, p in players.items() if isinstance(p, dict) and str(p.get("full_name") or "").strip().lower() != "duplicate player"}
+    players = enrich_player_ids(players, load_player_id_crosswalk())
     projections = projection_index(rows, season, week)
     games = list(database.scalars(select(Game).where(Game.season == season, Game.week == week, Game.game_type == "REG")))
     season_teams = set(database.scalars(select(Game.home_team).where(Game.season == season, Game.game_type == "REG")).all())
@@ -86,14 +76,21 @@ def get_weekly_projections(database, season: int, week: int, scoring: str) -> di
     for game in games:
         opponents[game.home_team] = (game.away_team, game.game_id, game.gameday)
         opponents[game.away_team] = (game.home_team, game.game_id, game.gameday)
-    ids = {str(p.get("gsis_id") or "").strip() for p in players.values()}
-    local = {p.gsis_id: p for p in database.scalars(select(Player).where(Player.gsis_id.in_(ids - {""})))}
+    ids = {provider_text(p.get("gsis_id")) for p in players.values()} - {None}
+    espn_ids = {provider_text(p.get("espn_id")) for p in players.values()} - {None}
+    index = build_player_index(players)
+    local = {}
+    for canonical in database.scalars(select(Player).where(or_(Player.gsis_id.in_(ids), Player.espn_id.in_(espn_ids)))):
+        record = match_player_record(index, canonical.gsis_id, canonical.espn_id)
+        if record is not None:
+            key = id(record)
+            local[key] = canonical if key not in local else None
     output = []
     key = {"ppr": "pts_ppr", "half_ppr": "pts_half_ppr", "standard": "pts_std"}[scoring]
     for sid, player in players.items():
         if player.get("position") not in POSITIONS or not player.get("team"):
             continue
-        if player.get("active") is False and not player.get("injury_status"):
+        if player.get("active") is False and availability(player)[0] not in {"injured", "not_playing"}:
             continue
         team = TEAM_ALIASES.get(player["team"], player["team"])
         projection = projections.get(sid, {})
@@ -104,8 +101,7 @@ def get_weekly_projections(database, season: int, week: int, scoring: str) -> di
         if not game or projection_team != team or projection_opponent != game[0]:
             projection = {}
         status, label = availability(player)
-        gsis = str(player.get("gsis_id") or "").strip()
-        canonical = local.get(gsis)
+        canonical = local.get(id(player))
         output.append({
             "sleeper_id": sid, "player_id": canonical.gsis_id if canonical else None,
             "name": player.get("full_name") or " ".join(filter(None, [player.get("first_name"), player.get("last_name")])),
@@ -117,8 +113,8 @@ def get_weekly_projections(database, season: int, week: int, scoring: str) -> di
             "projected_points": numeric(projection.get("stats", {}).get(key)),
             "projection_updated_at": datetime.fromtimestamp(projection["updated_at"] / 1000, timezone.utc) if projection.get("updated_at") else None,
             "availability": status, "availability_label": label,
-            "injury_body_part": player.get("injury_body_part"),
-            "practice": player.get("practice_participation"),
+            "injury_body_part": provider_text(player.get("injury_body_part")),
+            "practice": provider_text(player.get("practice_participation")),
         })
     output.sort(key=lambda p: (p["projected_points"] is None, -(p["projected_points"] or 0), p["name"]))
     return {"season": season, "week": week, "scoring": scoring, "source": "Sleeper / RotoWire",
