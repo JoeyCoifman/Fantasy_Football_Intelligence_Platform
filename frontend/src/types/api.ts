@@ -12,6 +12,20 @@ export type Team = {
   team_logo_squared: string | null;
 };
 
+export type PlayerInjury = {
+  availability: string;
+  label: string;
+  body_part: string | null;
+  notes: string | null;
+  practice: string | null;
+  practice_description: string | null;
+  reported_since: string | null;
+  days_since_reported: number | null;
+  return_timetable: string | null;
+  source: string | null;
+  checked_at: string | null;
+};
+
 export type Player = {
   gsis_id: string;
   display_name: string;
@@ -32,6 +46,7 @@ export type Player = {
   latest_team: string | null;
   bye_week?: number | null;
   status?: string | null;
+  injury?: PlayerInjury | null;
   years_of_experience?: number | null;
   draft_year?: number | null;
   draft_round?: number | null;

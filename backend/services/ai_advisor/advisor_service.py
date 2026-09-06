@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from services.player_injuries import get_player_injury
 from schemas.ai_advisor import (
     AIAdvisorResult,
     AIAdvisorResponse,
@@ -860,6 +861,7 @@ class AIAdvisorService:
                 ),
             },
 
+            "current_injury": get_player_injury(player_id),
             "projection": (
                 self._compact_projection_context(
                     player_id=player_id,

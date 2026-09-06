@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import PlayerAvatar from "@/components/player-avatar";
+import { PlayerInjuryStatus } from "@/components/player-injury";
 import { ByeWeekBadge } from "@/components/bye-week-badge";
 import { EmptyState, ErrorState, PageHeader } from "@/components/platform-ui";
 import { TeamBadge } from "@/components/team-identity";
@@ -485,6 +486,7 @@ export default function PlayersPage() {
                   : ""}
               </p>
               <div className="mt-2">
+                {player.position !== "DST" && <PlayerInjuryStatus injury={player.injury} />}
                 <ByeWeekBadge
                   byeWeek={player.bye_week}
                 />

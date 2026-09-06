@@ -5,6 +5,21 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class PlayerInjuryResponse(BaseModel):
+    availability: str
+    label: str
+    body_part: str | None = None
+    notes: str | None = None
+    practice: str | None = None
+    practice_description: str | None = None
+    reported_since: str | None = None
+    days_since_reported: int | None = None
+    return_timetable: str | None = None
+    source: str | None = None
+    checked_at: str | None = None
+    scope: str
+
+
 class PlayerResponse(BaseModel):
     """Public API representation of an NFL player."""
 
@@ -33,6 +48,7 @@ class PlayerResponse(BaseModel):
     latest_team: str | None = None
     bye_week: int | None = None
     status: str | None = None
+    injury: PlayerInjuryResponse | None = None
     years_of_experience: int | None = None
 
     draft_year: int | None = None

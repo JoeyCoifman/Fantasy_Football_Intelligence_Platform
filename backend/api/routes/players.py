@@ -17,6 +17,7 @@ from models.player import Player
 from models.team import Team
 from schemas.analytics import PlayerComparisonResponse, PlayerSeasonSummary
 from schemas.player import PaginatedPlayersResponse, PlayerResponse
+from services.player_injuries import attach_player_injuries
 from services.bye_weeks import (
     build_team_bye_weeks,
 )
@@ -165,6 +166,7 @@ def list_players(
         attach_player_bye_weeks(player_results, bye_weeks)
         combined_players = player_results
 
+    attach_player_injuries(combined_players)
     return PaginatedPlayersResponse(
         page=page,
         page_size=page_size,
@@ -443,6 +445,7 @@ def get_player(
         player.latest_team or "",
     )
 
+    attach_player_injuries([player])
     return player
 
 

@@ -7,6 +7,7 @@ import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { AIAnalysisCard } from "@/components/ai-analysis-card";
 import { ByeWeekBadge } from "@/components/bye-week-badge";
 import PlayerAvatar from "@/components/player-avatar";
+import { PlayerInjuryStatus } from "@/components/player-injury";
 import {
   EmptyState,
   ErrorState,
@@ -441,6 +442,13 @@ export default function PlayerProfilePage() {
             </div>
           </div>
         </div>
+
+        {!isTeamDefenseProfile && (
+          <section className="border-b border-neutral-200 p-5 lg:p-6">
+            <h2 className="mb-3 text-lg font-black text-neutral-950">Current Injury &amp; Availability</h2>
+            <PlayerInjuryStatus injury={player.injury} detailed />
+          </section>
+        )}
 
         <div className="border-b border-neutral-100 p-5 lg:p-6">
           <div>
