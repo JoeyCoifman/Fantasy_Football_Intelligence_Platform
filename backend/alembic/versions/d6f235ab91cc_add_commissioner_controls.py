@@ -1,0 +1,322 @@
+"""Add commissioner draft, waiver, and request controls
+
+Revision ID: d6f235ab91cc
+Revises: c31ef2290f42
+Create Date: 2026-08-21 00:10:00.000000
+"""
+
+from typing import Sequence, Union
+
+from alembic import op
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+
+revision: str = "d6f235ab91cc"
+down_revision: Union[str, Sequence[str], None] = "c31ef2290f42"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    """Upgrade schema."""
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_status",
+            sa.String(length=30),
+            nullable=False,
+            server_default="unscheduled",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_scheduled_at",
+            sa.DateTime(timezone=True),
+            nullable=True,
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_pick_seconds",
+            sa.Integer(),
+            nullable=False,
+            server_default="90",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_order_type",
+            sa.String(length=30),
+            nullable=False,
+            server_default="draft_position",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_order_locked",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_autostart",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "draft_room_note",
+            sa.Text(),
+            nullable=True,
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "waiver_rule",
+            sa.String(length=30),
+            nullable=False,
+            server_default="game_time",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "waiver_priority_rule",
+            sa.String(length=30),
+            nullable=False,
+            server_default="rolling",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "waiver_clear_day",
+            sa.String(length=12),
+            nullable=False,
+            server_default="wednesday",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "waiver_clear_time",
+            sa.String(length=8),
+            nullable=False,
+            server_default="03:00",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "dropped_player_waiver_days",
+            sa.Integer(),
+            nullable=False,
+            server_default="2",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "allow_zero_faab_bids",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.true(),
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "trade_review_hours",
+            sa.Integer(),
+            nullable=False,
+            server_default="48",
+        ),
+    )
+    op.add_column(
+        "fantasy_leagues",
+        sa.Column(
+            "commissioner_note",
+            sa.Text(),
+            nullable=True,
+        ),
+    )
+
+    op.create_table(
+        "league_commissioner_requests",
+        sa.Column(
+            "id",
+            sa.Integer(),
+            autoincrement=True,
+            nullable=False,
+        ),
+        sa.Column(
+            "league_id",
+            sa.Integer(),
+            nullable=False,
+        ),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            nullable=False,
+        ),
+        sa.Column(
+            "request_type",
+            sa.String(length=40),
+            nullable=False,
+            server_default="other",
+        ),
+        sa.Column(
+            "title",
+            sa.String(length=150),
+            nullable=False,
+        ),
+        sa.Column(
+            "message",
+            sa.Text(),
+            nullable=False,
+        ),
+        sa.Column(
+            "status",
+            sa.String(length=30),
+            nullable=False,
+            server_default="open",
+        ),
+        sa.Column(
+            "commissioner_response",
+            sa.Text(),
+            nullable=True,
+        ),
+        sa.Column(
+            "resolved_by_user_id",
+            postgresql.UUID(as_uuid=True),
+            nullable=True,
+        ),
+        sa.Column(
+            "resolved_at",
+            sa.DateTime(timezone=True),
+            nullable=True,
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["league_id"],
+            ["fantasy_leagues.id"],
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["resolved_by_user_id"],
+            ["users.id"],
+            ondelete="SET NULL",
+        ),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index(
+        "ix_league_commissioner_requests_league_id",
+        "league_commissioner_requests",
+        ["league_id"],
+    )
+    op.create_index(
+        "ix_league_commissioner_requests_user_id",
+        "league_commissioner_requests",
+        ["user_id"],
+    )
+    op.create_index(
+        "ix_league_commissioner_requests_status",
+        "league_commissioner_requests",
+        ["status"],
+    )
+    op.create_index(
+        "ix_league_commissioner_requests_resolved_by_user_id",
+        "league_commissioner_requests",
+        ["resolved_by_user_id"],
+    )
+
+    for column_name in [
+        "draft_status",
+        "draft_pick_seconds",
+        "draft_order_type",
+        "draft_order_locked",
+        "draft_autostart",
+        "waiver_rule",
+        "waiver_priority_rule",
+        "waiver_clear_day",
+        "waiver_clear_time",
+        "dropped_player_waiver_days",
+        "allow_zero_faab_bids",
+        "trade_review_hours",
+    ]:
+        op.alter_column(
+            "fantasy_leagues",
+            column_name,
+            server_default=None,
+        )
+
+
+def downgrade() -> None:
+    """Downgrade schema."""
+    op.drop_index(
+        "ix_league_commissioner_requests_resolved_by_user_id",
+        table_name="league_commissioner_requests",
+    )
+    op.drop_index(
+        "ix_league_commissioner_requests_status",
+        table_name="league_commissioner_requests",
+    )
+    op.drop_index(
+        "ix_league_commissioner_requests_user_id",
+        table_name="league_commissioner_requests",
+    )
+    op.drop_index(
+        "ix_league_commissioner_requests_league_id",
+        table_name="league_commissioner_requests",
+    )
+    op.drop_table("league_commissioner_requests")
+
+    for column_name in [
+        "commissioner_note",
+        "trade_review_hours",
+        "allow_zero_faab_bids",
+        "dropped_player_waiver_days",
+        "waiver_clear_time",
+        "waiver_clear_day",
+        "waiver_priority_rule",
+        "waiver_rule",
+        "draft_room_note",
+        "draft_autostart",
+        "draft_order_locked",
+        "draft_order_type",
+        "draft_pick_seconds",
+        "draft_scheduled_at",
+        "draft_status",
+    ]:
+        op.drop_column(
+            "fantasy_leagues",
+            column_name,
+        )

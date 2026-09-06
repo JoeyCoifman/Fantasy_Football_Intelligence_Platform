@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .venv/
+.pip-cache/
+.pip-audit-cache/
 
 # Environment variables
 .env
@@ -9,6 +11,7 @@ backend/.certs/
 
 # Node
 node_modules/
+.npm-cache/
 
 # Next.js
 .next/

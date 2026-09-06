@@ -105,6 +105,38 @@ class WeeklyStatsLoaderTests(unittest.TestCase):
         self.assertEqual(record["passing_interceptions"], 1)
         self.assertEqual(summary.valid_records, 1)
 
+    def test_build_record_imports_optional_kicker_columns(self):
+        row = source_row(
+            position="K",
+            fantasy_points=0.0,
+            fantasy_points_ppr=0.0,
+            field_goals_made="3",
+            field_goals_attempted="4",
+            fg_made_40_49="1",
+            fg_made_50_59="1",
+            extra_points_made="2",
+            extra_points_attempted="2",
+        )
+        resolved = weekly_stats.validate_source_columns(list(row.keys()))
+        summary = weekly_stats.TransformSummary(source_rows=1)
+
+        record = weekly_stats.build_record(
+            row=row,
+            resolved_columns=resolved,
+            reference_data=self.reference_data,
+            summary=summary,
+        )
+
+        self.assertIsNotNone(record)
+        self.assertEqual(record["kicking_fg_made"], 3)
+        self.assertEqual(record["kicking_fg_attempts"], 4)
+        self.assertEqual(record["kicking_fg_made_40_49"], 1)
+        self.assertEqual(record["kicking_fg_made_50_59"], 1)
+        self.assertEqual(record["kicking_xp_made"], 2)
+        self.assertEqual(record["kicking_xp_attempts"], 2)
+        self.assertEqual(record["fantasy_points"], 14.0)
+        self.assertEqual(record["fantasy_points_ppr"], 14.0)
+
     def test_build_record_rejects_unknown_player(self):
         row = source_row(player_id="00-9999999")
         resolved = weekly_stats.validate_source_columns(list(row.keys()))

@@ -1,9 +1,10 @@
 """Pydantic schemas for the trade analyzer."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from schemas.ai_advisor import AIAdvisorResponse
 from schemas.analytics import PlayerSeasonSummary
 
 
@@ -19,6 +20,32 @@ WinningSide = Literal[
     "TEAM_A",
     "TEAM_B",
     "EVEN",
+]
+
+TradeRecommendationSource = Literal[
+    "algorithm",
+    "ai_override",
+]
+
+TradeAlgorithmVerdict = Literal[
+    "ACCEPT",
+    "LEAN_ACCEPT",
+    "NEUTRAL",
+    "LEAN_REJECT",
+    "REJECT",
+]
+
+TradeAIAgreement = Literal[
+    "agree",
+    "disagree",
+    "uncertain",
+    "not_applicable",
+]
+
+TradeFinalAction = Literal[
+    "accept",
+    "reject",
+    "hold",
 ]
 
 ScoringFormat = Literal[
@@ -57,6 +84,31 @@ class TradeAnalyzeRequest(BaseModel):
     )
 
     scoring_format: ScoringFormat = "ppr"
+
+    league_id: int | None = Field(
+        default=None,
+        ge=1,
+    )
+
+    week: int = Field(
+        default=1,
+        ge=1,
+        le=22,
+    )
+
+    team_context: dict[str, Any] = Field(
+        default_factory=dict,
+    )
+
+    include_ai: bool = False
+
+    fantasy_team_id: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Optional saved fantasy team used for roster-adjusted analysis."
+        ),
+    )
 
 
 class TradePlayerValue(BaseModel):
@@ -131,6 +183,23 @@ class TradeSideResult(BaseModel):
     position_totals: dict[str, float]
 
 
+class TradeRosterImpact(BaseModel):
+    """Roster-adjusted effect of accepting the trade."""
+
+    available: bool
+    unavailable_reason: str | None = None
+    raw_value_delta: float
+    replacement_adjustment: float | None = None
+    starter_impact: float | None = None
+    position_need_adjustment: float | None = None
+    depth_impact: float | None = None
+    net_roster_impact: float | None = None
+    pre_trade_starter_value: float | None = None
+    post_trade_starter_value: float | None = None
+    pre_trade_depth_value: float | None = None
+    post_trade_depth_value: float | None = None
+
+
 class TradeAnalyzeResponse(BaseModel):
     """Complete trade comparison response."""
 
@@ -149,13 +218,47 @@ class TradeAnalyzeResponse(BaseModel):
     team_b: TradeSideResult
 
     value_difference: float
+    raw_value_sent: float
+    raw_value_received: float
+    raw_value_delta: float
+    raw_value_delta_percent: float
 
     fairness_score: float = Field(
         ge=0,
         le=100,
     )
+    trade_balance_score: float = Field(
+        ge=0,
+        le=100,
+    )
+    trade_balance_label: str
+
+    roster_impact: TradeRosterImpact
 
     recommendation: TradeRecommendation
     winning_side: WinningSide
 
     summary: str
+    algorithm_verdict: TradeAlgorithmVerdict
+    algorithm_action: TradeFinalAction
+    deterministic_reasons: list[str]
+
+    final_action: TradeFinalAction | None = None
+    final_verdict: TradeAlgorithmVerdict | None = None
+    ai_verdict: TradeAlgorithmVerdict | None = None
+    ai_agreement: TradeAIAgreement | None = None
+    ai_confidence: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+    )
+    ai_override_applied: bool = False
+
+    recommendation_source: TradeRecommendationSource = "algorithm"
+    final_verdict_source: TradeRecommendationSource = "algorithm"
+
+    final_summary: str | None = None
+
+    ai_analysis: AIAdvisorResponse | None = None
+
+    ai_status: str | None = None

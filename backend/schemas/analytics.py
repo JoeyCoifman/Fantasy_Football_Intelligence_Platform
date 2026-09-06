@@ -12,6 +12,7 @@ class FantasyLeaderboardEntry(BaseModel):
     headshot: str | None = None
     position: str | None = None
     team: str | None = None
+    bye_week: int | None = None
     games_played: int = Field(ge=0)
     total_fantasy_points: float
     fantasy_points_per_game: float
@@ -26,6 +27,7 @@ class PassingLeaderboardEntry(BaseModel):
     headshot: str | None = None
     position: str | None = None
     team: str | None = None
+    bye_week: int | None = None
     games_played: int = Field(ge=0)
     attempts: int = Field(ge=0)
     completions: int = Field(ge=0)
@@ -45,6 +47,7 @@ class RushingLeaderboardEntry(BaseModel):
     headshot: str | None = None
     position: str | None = None
     team: str | None = None
+    bye_week: int | None = None
     games_played: int = Field(ge=0)
     carries: int = Field(ge=0)
     rushing_yards: float
@@ -61,6 +64,7 @@ class ReceivingLeaderboardEntry(BaseModel):
     headshot: str | None = None
     position: str | None = None
     team: str | None = None
+    bye_week: int | None = None
     games_played: int = Field(ge=0)
     targets: int = Field(ge=0)
     receptions: int = Field(ge=0)
@@ -79,6 +83,7 @@ class WeeklyLeaderboardEntry(BaseModel):
     headshot: str | None = None
     position: str | None = None
     team: str | None = None
+    bye_week: int | None = None
     opponent_team: str | None = None
     season: int
     week: int
@@ -100,6 +105,7 @@ class PlayerSeasonSummary(BaseModel):
     display_name: str
     position: str | None = None
     latest_team: str | None = None
+    bye_week: int | None = None
     teams: list[str]
     season: int
     season_type: str | None = None

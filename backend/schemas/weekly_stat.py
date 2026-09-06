@@ -43,6 +43,19 @@ class WeeklyFantasyStatResponse(BaseModel):
     receiving_first_downs: int | None = None
     receiving_epa: float | None = None
 
+    kicking_fg_made: int | None = None
+    kicking_fg_attempts: int | None = None
+    kicking_fg_missed: int | None = None
+    kicking_fg_made_0_19: int | None = None
+    kicking_fg_made_20_29: int | None = None
+    kicking_fg_made_30_39: int | None = None
+    kicking_fg_made_40_49: int | None = None
+    kicking_fg_made_50_59: int | None = None
+    kicking_fg_made_60_plus: int | None = None
+    kicking_xp_made: int | None = None
+    kicking_xp_attempts: int | None = None
+    kicking_xp_missed: int | None = None
+
     target_share: float | None = None
     air_yards_share: float | None = None
     wopr: float | None = None

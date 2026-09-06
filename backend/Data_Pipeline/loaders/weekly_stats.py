@@ -68,6 +68,81 @@ SOURCE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "fantasy_points_ppr": ("fantasy_points_ppr",),
 }
 
+OPTIONAL_SOURCE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
+    "kicking_fg_made": (
+        "kicking_fg_made",
+        "field_goals_made",
+        "fg_made",
+        "fgm",
+    ),
+    "kicking_fg_attempts": (
+        "kicking_fg_attempts",
+        "field_goals_attempted",
+        "field_goal_attempts",
+        "fg_attempts",
+        "fg_att",
+        "fga",
+    ),
+    "kicking_fg_missed": (
+        "kicking_fg_missed",
+        "field_goals_missed",
+        "fg_missed",
+        "fg_miss",
+        "fgmiss",
+    ),
+    "kicking_fg_made_0_19": (
+        "kicking_fg_made_0_19",
+        "fg_made_0_19",
+        "fgm_0_19",
+    ),
+    "kicking_fg_made_20_29": (
+        "kicking_fg_made_20_29",
+        "fg_made_20_29",
+        "fgm_20_29",
+    ),
+    "kicking_fg_made_30_39": (
+        "kicking_fg_made_30_39",
+        "fg_made_30_39",
+        "fgm_30_39",
+    ),
+    "kicking_fg_made_40_49": (
+        "kicking_fg_made_40_49",
+        "fg_made_40_49",
+        "fgm_40_49",
+    ),
+    "kicking_fg_made_50_59": (
+        "kicking_fg_made_50_59",
+        "fg_made_50_59",
+        "fgm_50_59",
+    ),
+    "kicking_fg_made_60_plus": (
+        "kicking_fg_made_60_plus",
+        "fg_made_60_plus",
+        "fg_made_60_",
+        "fgm_60_plus",
+        "fgm_60_",
+    ),
+    "kicking_xp_made": (
+        "kicking_xp_made",
+        "extra_points_made",
+        "xp_made",
+        "xpm",
+    ),
+    "kicking_xp_attempts": (
+        "kicking_xp_attempts",
+        "extra_points_attempted",
+        "extra_point_attempts",
+        "xp_attempts",
+        "xpa",
+    ),
+    "kicking_xp_missed": (
+        "kicking_xp_missed",
+        "extra_points_missed",
+        "xp_missed",
+        "xpmiss",
+    ),
+}
+
 INTEGER_FIELDS = {
     "season",
     "week",
@@ -83,6 +158,18 @@ INTEGER_FIELDS = {
     "receptions",
     "receiving_tds",
     "receiving_first_downs",
+    "kicking_fg_made",
+    "kicking_fg_attempts",
+    "kicking_fg_missed",
+    "kicking_fg_made_0_19",
+    "kicking_fg_made_20_29",
+    "kicking_fg_made_30_39",
+    "kicking_fg_made_40_49",
+    "kicking_fg_made_50_59",
+    "kicking_fg_made_60_plus",
+    "kicking_xp_made",
+    "kicking_xp_attempts",
+    "kicking_xp_missed",
 }
 
 FLOAT_FIELDS = {
@@ -280,6 +367,15 @@ def validate_source_columns(columns: list[str]) -> dict[str, str]:
         else:
             resolved_columns[model_field] = source_column
 
+    for model_field, aliases in OPTIONAL_SOURCE_COLUMN_ALIASES.items():
+        source_column = next(
+            (alias for alias in aliases if alias in available_columns),
+            None,
+        )
+
+        if source_column is not None:
+            resolved_columns[model_field] = source_column
+
     if missing_columns:
         formatted = {
             field: list(aliases)
@@ -305,6 +401,126 @@ def clean_field(field_name: str, value: Any) -> int | float | str | None:
         return clean_string(value)
 
     return None
+
+
+def int_or_zero(value: Any) -> int:
+    """Return a safe integer for optional stat calculations."""
+    return int(value or 0)
+
+
+def calculate_kicker_fantasy_points(
+    record: dict[str, Any],
+) -> float:
+    """
+    Calculate fantasy points for kickers from kicking categories.
+
+    Kicker scoring is not PPR-sensitive. The platform uses common fantasy
+    scoring: 3 points for field goals under 40 yards, 4 for 40-49, 5 for
+    50-59, 6 for 60+, 1 for made extra points, and -1 for missed kicks.
+    """
+    made_0_19 = int_or_zero(
+        record.get("kicking_fg_made_0_19")
+    )
+    made_20_29 = int_or_zero(
+        record.get("kicking_fg_made_20_29")
+    )
+    made_30_39 = int_or_zero(
+        record.get("kicking_fg_made_30_39")
+    )
+    made_40_49 = int_or_zero(
+        record.get("kicking_fg_made_40_49")
+    )
+    made_50_59 = int_or_zero(
+        record.get("kicking_fg_made_50_59")
+    )
+    made_60_plus = int_or_zero(
+        record.get("kicking_fg_made_60_plus")
+    )
+    total_field_goals_made = int_or_zero(
+        record.get("kicking_fg_made")
+    )
+    known_bucket_makes = (
+        made_0_19
+        + made_20_29
+        + made_30_39
+        + made_40_49
+        + made_50_59
+        + made_60_plus
+    )
+    unbucketed_under_40_makes = max(
+        total_field_goals_made
+        - known_bucket_makes,
+        0,
+    )
+    missed_field_goals = int_or_zero(
+        record.get("kicking_fg_missed")
+    )
+    made_extra_points = int_or_zero(
+        record.get("kicking_xp_made")
+    )
+    missed_extra_points = int_or_zero(
+        record.get("kicking_xp_missed")
+    )
+
+    if (
+        made_0_19
+        + made_20_29
+        + made_30_39
+        + made_40_49
+        + made_50_59
+        + made_60_plus
+        + unbucketed_under_40_makes
+        + missed_field_goals
+        + made_extra_points
+        + missed_extra_points
+        == 0
+    ):
+        return 0.0
+
+    points = (
+        (
+            made_0_19
+            + made_20_29
+            + made_30_39
+            + unbucketed_under_40_makes
+        )
+        * 3
+        + made_40_49
+        * 4
+        + made_50_59
+        * 5
+        + made_60_plus
+        * 6
+        + made_extra_points
+        - missed_field_goals
+        - missed_extra_points
+    )
+
+    return round(
+        float(points),
+        2,
+    )
+
+
+def apply_kicker_fantasy_points(
+    record: dict[str, Any],
+) -> None:
+    """Fill missing kicker fantasy points from field-goal data."""
+    if str(record.get("position") or "").upper() != "K":
+        return
+
+    kicker_points = calculate_kicker_fantasy_points(
+        record,
+    )
+
+    if kicker_points <= 0:
+        return
+
+    if not record.get("fantasy_points"):
+        record["fantasy_points"] = kicker_points
+
+    if not record.get("fantasy_points_ppr"):
+        record["fantasy_points_ppr"] = kicker_points
 
 
 def load_reference_data(seasons: list[int]) -> ReferenceData:
@@ -368,6 +584,14 @@ def build_record(
         field: clean_field(field, row[resolved_columns[field]])
         for field in SOURCE_COLUMN_ALIASES
     }
+    cleaned.update(
+        {
+            field: clean_field(field, row[source_column])
+            for field, source_column in resolved_columns.items()
+            if field in OPTIONAL_SOURCE_COLUMN_ALIASES
+        }
+    )
+    apply_kicker_fantasy_points(cleaned)
 
     player_id = cleaned["player_id"]
     if not player_id:

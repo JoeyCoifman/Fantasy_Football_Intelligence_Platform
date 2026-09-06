@@ -6,7 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-ScoringFormat = Literal["standard", "ppr"]
+ScoringFormat = Literal["standard", "half_ppr", "ppr"]
+DraftType = Literal["snake", "linear"]
 
 
 class FantasyLeagueCreate(BaseModel):
@@ -16,8 +17,31 @@ class FantasyLeagueCreate(BaseModel):
     season: int = Field(ge=1999, le=2100)
     provider: str = Field(default="manual", max_length=30)
     external_league_id: str | None = Field(default=None, max_length=120)
-    scoring_format: ScoringFormat
-    team_count: int | None = Field(default=None, ge=1, le=32)
+    scoring_format: ScoringFormat = "ppr"
+    reception_points: float = Field(default=1.0, ge=0, le=3)
+    passing_yards_per_point: float = Field(default=25.0, gt=0)
+    passing_td_points: float = Field(default=4.0, ge=0, le=10)
+    interception_points: float = Field(default=-2.0, ge=-10, le=0)
+    rushing_yards_per_point: float = Field(default=10.0, gt=0)
+    rushing_td_points: float = Field(default=6.0, ge=0, le=10)
+    receiving_yards_per_point: float = Field(default=10.0, gt=0)
+    receiving_td_points: float = Field(default=6.0, ge=0, le=10)
+    team_count: int | None = Field(default=12, ge=1, le=32)
+    qb_slots: int = Field(default=1, ge=0, le=4)
+    rb_slots: int = Field(default=2, ge=0, le=6)
+    wr_slots: int = Field(default=2, ge=0, le=6)
+    te_slots: int = Field(default=1, ge=0, le=4)
+    flex_slots: int = Field(default=1, ge=0, le=4)
+    superflex_slots: int = Field(default=0, ge=0, le=3)
+    dst_slots: int = Field(default=1, ge=0, le=3)
+    bench_slots: int = Field(default=7, ge=0, le=20)
+    ir_slots: int = Field(default=0, ge=0, le=10)
+    draft_type: DraftType = "snake"
+    draft_rounds: int = Field(default=15, ge=1, le=40)
+    use_faab: bool = False
+    faab_budget: int | None = Field(default=None, ge=0, le=10000)
+    playoff_team_count: int | None = Field(default=None, ge=2, le=32)
+    playoff_start_week: int | None = Field(default=None, ge=1, le=18)
     status: str = Field(default="active", max_length=30)
 
     @field_validator("name", "provider", "status")
@@ -46,10 +70,34 @@ class FantasyLeagueUpdate(BaseModel):
     """Payload for updating allowed fantasy league fields."""
 
     name: str | None = Field(default=None, min_length=1, max_length=150)
+    season: int | None = Field(default=None, ge=1999, le=2100)
     provider: str | None = Field(default=None, max_length=30)
     external_league_id: str | None = Field(default=None, max_length=120)
     scoring_format: ScoringFormat | None = None
+    reception_points: float | None = Field(default=None, ge=0, le=3)
+    passing_yards_per_point: float | None = Field(default=None, gt=0)
+    passing_td_points: float | None = Field(default=None, ge=0, le=10)
+    interception_points: float | None = Field(default=None, ge=-10, le=0)
+    rushing_yards_per_point: float | None = Field(default=None, gt=0)
+    rushing_td_points: float | None = Field(default=None, ge=0, le=10)
+    receiving_yards_per_point: float | None = Field(default=None, gt=0)
+    receiving_td_points: float | None = Field(default=None, ge=0, le=10)
     team_count: int | None = Field(default=None, ge=1, le=32)
+    qb_slots: int | None = Field(default=None, ge=0)
+    rb_slots: int | None = Field(default=None, ge=0)
+    wr_slots: int | None = Field(default=None, ge=0)
+    te_slots: int | None = Field(default=None, ge=0)
+    flex_slots: int | None = Field(default=None, ge=0)
+    superflex_slots: int | None = Field(default=None, ge=0)
+    dst_slots: int | None = Field(default=None, ge=0)
+    bench_slots: int | None = Field(default=None, ge=0)
+    ir_slots: int | None = Field(default=None, ge=0)
+    draft_type: DraftType | None = None
+    draft_rounds: int | None = Field(default=None, ge=1, le=40)
+    use_faab: bool | None = None
+    faab_budget: int | None = Field(default=None, ge=0)
+    playoff_team_count: int | None = Field(default=None, ge=2)
+    playoff_start_week: int | None = Field(default=None, ge=1, le=18)
     status: str | None = Field(default=None, min_length=1, max_length=30)
 
     @field_validator("name", "provider", "status")
@@ -87,7 +135,30 @@ class FantasyLeagueResponse(BaseModel):
     provider: str
     external_league_id: str | None
     scoring_format: str
+    reception_points: float
+    passing_yards_per_point: float
+    passing_td_points: float
+    interception_points: float
+    rushing_yards_per_point: float
+    rushing_td_points: float
+    receiving_yards_per_point: float
+    receiving_td_points: float
     team_count: int | None
+    qb_slots: int
+    rb_slots: int
+    wr_slots: int
+    te_slots: int
+    flex_slots: int
+    superflex_slots: int
+    dst_slots: int
+    bench_slots: int
+    ir_slots: int
+    draft_type: str
+    draft_rounds: int
+    use_faab: bool
+    faab_budget: int | None
+    playoff_team_count: int | None
+    playoff_start_week: int | None
     status: str
     created_at: datetime
     updated_at: datetime
@@ -100,7 +171,9 @@ class FantasyTeamCreate(BaseModel):
 
     league_id: int
     name: str = Field(min_length=1, max_length=150)
+    draft_position: int | None = Field(default=None, ge=1, le=32)
     owner_name: str | None = Field(default=None, max_length=150)
+    favorite_nfl_team: str | None = Field(default=None, max_length=5)
     external_team_id: str | None = Field(default=None, max_length=120)
     is_user_team: bool = True
 
@@ -112,7 +185,7 @@ class FantasyTeamCreate(BaseModel):
             raise ValueError("Team name cannot be blank.")
         return stripped_value
 
-    @field_validator("owner_name", "external_team_id")
+    @field_validator("owner_name", "external_team_id", "favorite_nfl_team")
     @classmethod
     def strip_optional_team_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -126,7 +199,9 @@ class FantasyTeamUpdate(BaseModel):
 
     league_id: int | None = None
     name: str | None = Field(default=None, min_length=1, max_length=150)
+    draft_position: int | None = Field(default=None, ge=1, le=32)
     owner_name: str | None = Field(default=None, max_length=150)
+    favorite_nfl_team: str | None = Field(default=None, max_length=5)
     external_team_id: str | None = Field(default=None, max_length=120)
     is_user_team: bool | None = None
 
@@ -140,7 +215,7 @@ class FantasyTeamUpdate(BaseModel):
             raise ValueError("Team name cannot be blank.")
         return stripped_value
 
-    @field_validator("owner_name", "external_team_id")
+    @field_validator("owner_name", "external_team_id", "favorite_nfl_team")
     @classmethod
     def strip_optional_update_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -155,7 +230,9 @@ class FantasyTeamResponse(BaseModel):
     id: int
     league_id: int
     name: str
+    draft_position: int | None = None
     owner_name: str | None
+    favorite_nfl_team: str | None = None
     external_team_id: str | None
     is_user_team: bool
     created_at: datetime
@@ -220,6 +297,7 @@ class FantasyRosterPlayerResponse(BaseModel):
     position: str | None = None
     latest_team: str | None = None
     headshot: str | None = None
+    bye_week: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

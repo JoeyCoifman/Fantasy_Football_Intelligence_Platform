@@ -30,6 +30,7 @@ export type Player = {
   rookie_season?: number | null;
   last_season?: number | null;
   latest_team: string | null;
+  bye_week?: number | null;
   status?: string | null;
   years_of_experience?: number | null;
   draft_year?: number | null;
@@ -124,6 +125,19 @@ export type WeeklyStat = {
   receiving_yards: number | null;
   receiving_tds: number | null;
 
+  kicking_fg_made: number | null;
+  kicking_fg_attempts: number | null;
+  kicking_fg_missed: number | null;
+  kicking_fg_made_0_19: number | null;
+  kicking_fg_made_20_29: number | null;
+  kicking_fg_made_30_39: number | null;
+  kicking_fg_made_40_49: number | null;
+  kicking_fg_made_50_59: number | null;
+  kicking_fg_made_60_plus: number | null;
+  kicking_xp_made: number | null;
+  kicking_xp_attempts: number | null;
+  kicking_xp_missed: number | null;
+
   fantasy_points: number | null;
   fantasy_points_ppr: number | null;
 };
@@ -140,6 +154,7 @@ export type SeasonSummary = {
   display_name: string;
   position: string | null;
   latest_team: string | null;
+  bye_week?: number | null;
   teams: string[];
   season: number;
   season_type: string | null;

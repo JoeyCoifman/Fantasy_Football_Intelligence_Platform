@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 from models.player import Player
 from models.team import Team
 from models.weekly_fantasy_stat import WeeklyFantasyStat
+from services.bye_weeks import (
+    build_team_bye_weeks,
+)
 
 
-ScoringFormat = Literal["standard", "ppr"]
+ScoringFormat = Literal["standard", "half_ppr", "ppr"]
 
 
 def normalize_team(team: str | None) -> str | None:
@@ -61,9 +64,17 @@ def require_player(database: Session, player_id: str) -> Player:
 def scoring_column(scoring_format: ScoringFormat):
     """Return the stored fantasy points column for a scoring format."""
     if scoring_format == "standard":
-        return WeeklyFantasyStat.fantasy_points
+        return func.coalesce(
+            WeeklyFantasyStat.fantasy_points,
+            WeeklyFantasyStat.fantasy_points_ppr,
+            0,
+        )
 
-    return WeeklyFantasyStat.fantasy_points_ppr
+    return func.coalesce(
+        WeeklyFantasyStat.fantasy_points_ppr,
+        WeeklyFantasyStat.fantasy_points,
+        0,
+    )
 
 
 def sum_column(column):
@@ -132,11 +143,22 @@ def int_value(value) -> int:
 
 
 def fantasy_points_per_game(points, games_played: int) -> float:
-    """Calculate rounded fantasy points per game."""
-    if games_played == 0:
-        return 0.0
+    """
+    Calculate rounded fantasy points per game.
 
-    return round(float(points or 0) / games_played, 2)
+    Deprecated compatibility wrapper: the Analytics Engine now owns this
+    shared calculation.
+    """
+    from services.analytics_engine.player_metrics import (
+        calculate_fantasy_points_per_game as analytics_calculate_fantasy_points_per_game,
+    )
+
+    return analytics_calculate_fantasy_points_per_game(
+        total_fantasy_points=float(
+            points or 0,
+        ),
+        games_played=games_played,
+    )
 
 
 def fetch_player_teams(
@@ -206,6 +228,10 @@ def build_player_season_summary(
         "display_name": player.display_name,
         "position": player.position,
         "latest_team": player.latest_team,
+        "bye_week": build_team_bye_weeks(
+            database=database,
+            season=season,
+        ).get(player.latest_team or ""),
         "teams": fetch_player_teams(
             database=database,
             player_id=player.gsis_id,

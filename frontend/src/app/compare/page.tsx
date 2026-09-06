@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 
 import PlayerAvatar from "@/components/player-avatar";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import PlayerAutocomplete, {
   AutocompletePlayer,
 } from "@/components/player-autocomplete";
@@ -458,10 +459,14 @@ function ComparisonPlayerHeader({
           {summary.display_name}
         </h3>
 
-        <p className="mt-1 text-sm text-neutral-300">
-          {summary.position ?? "Unknown"} /{" "}
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-neutral-300">
+          <span>{summary.position ?? "Unknown"}</span>
+          <span>/</span>
           <TeamBadge team={summary.latest_team} />
-        </p>
+          <ByeWeekBadge
+            byeWeek={summary.bye_week}
+          />
+        </div>
       </div>
     </div>
   );
@@ -494,8 +499,10 @@ function ComparisonRow({
     <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-neutral-100 px-4 py-4 sm:px-8">
       <p
         className={[
-          "text-left text-lg font-black",
-          firstWins ? "text-red-700" : "text-neutral-700",
+          "rounded-lg px-3 py-2 text-left text-lg font-black",
+          firstWins
+            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+            : "text-neutral-700",
         ].join(" ")}
       >
         {formatValue(metric.firstValue)}
@@ -508,8 +515,10 @@ function ComparisonRow({
 
       <p
         className={[
-          "text-right text-lg font-black",
-          secondWins ? "text-red-700" : "text-neutral-700",
+          "rounded-lg px-3 py-2 text-right text-lg font-black",
+          secondWins
+            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+            : "text-neutral-700",
         ].join(" ")}
       >
         {formatValue(metric.secondValue)}

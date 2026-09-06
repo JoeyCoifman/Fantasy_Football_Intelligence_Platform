@@ -1,3 +1,5 @@
+import type { AIAdvisorResponse } from "@/types/ai-advisor";
+
 export type ScoringFormat = "standard" | "ppr";
 
 export type TradeRecommendation =
@@ -12,11 +14,34 @@ export type WinningSide =
   | "TEAM_B"
   | "EVEN";
 
+export type TradeRecommendationSource =
+  | "algorithm"
+  | "ai_override";
+
+export type TradeAIAgreement =
+  | "agree"
+  | "disagree"
+  | "uncertain"
+  | "not_applicable";
+
+export type TradeFinalAction =
+  | "accept"
+  | "reject"
+  | "hold";
+
+export type TradeAlgorithmVerdict =
+  | "ACCEPT"
+  | "LEAN_ACCEPT"
+  | "NEUTRAL"
+  | "LEAN_REJECT"
+  | "REJECT";
+
 export type PlayerSeasonSummary = {
   player_id: string;
   display_name: string;
   position: string | null;
   latest_team: string | null;
+  bye_week?: number | null;
   teams: string[];
   season: number;
   season_type: string | null;
@@ -63,6 +88,26 @@ export type TradeAnalyzeRequest = {
   season: number;
   season_type: string | null;
   scoring_format: ScoringFormat;
+  league_id?: number | null;
+  week?: number;
+  team_context?: Record<string, unknown>;
+  include_ai?: boolean;
+  fantasy_team_id?: number | null;
+};
+
+export type TradeRosterImpact = {
+  available: boolean;
+  unavailable_reason: string | null;
+  raw_value_delta: number;
+  replacement_adjustment: number | null;
+  starter_impact: number | null;
+  position_need_adjustment: number | null;
+  depth_impact: number | null;
+  net_roster_impact: number | null;
+  pre_trade_starter_value: number | null;
+  post_trade_starter_value: number | null;
+  pre_trade_depth_value: number | null;
+  post_trade_depth_value: number | null;
 };
 
 export type TradeAnalyzeResponse = {
@@ -73,8 +118,29 @@ export type TradeAnalyzeResponse = {
   team_a: TradeSideResult;
   team_b: TradeSideResult;
   value_difference: number;
+  raw_value_sent: number;
+  raw_value_received: number;
+  raw_value_delta: number;
+  raw_value_delta_percent: number;
   fairness_score: number;
+  trade_balance_score: number;
+  trade_balance_label: string;
+  roster_impact: TradeRosterImpact;
   recommendation: TradeRecommendation;
   winning_side: WinningSide;
   summary: string;
+  algorithm_verdict: TradeAlgorithmVerdict;
+  algorithm_action: TradeFinalAction;
+  deterministic_reasons: string[];
+  final_action?: TradeFinalAction | null;
+  final_verdict?: TradeAlgorithmVerdict | null;
+  ai_verdict?: TradeAlgorithmVerdict | null;
+  ai_agreement?: TradeAIAgreement | null;
+  ai_confidence?: number | null;
+  ai_override_applied?: boolean;
+  recommendation_source?: TradeRecommendationSource;
+  final_verdict_source?: TradeRecommendationSource;
+  final_summary?: string | null;
+  ai_analysis?: AIAdvisorResponse | null;
+  ai_status?: string | null;
 };

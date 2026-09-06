@@ -1,6 +1,6 @@
-# NFL Fantasy Football Intelligence Platform
+# Fantasy IQ
 
-A full-stack fantasy football decision-support platform built to collect, process, analyze, and transform NFL data into useful fantasy football insights.
+A full-stack fantasy football decision-support platform built to collect, process, analyze, and transform NFL data into useful fantasy football draft, roster, player, and trade recommendations.
 
 The platform uses automated NFLverse ETL pipelines, a PostgreSQL database hosted through Supabase, a FastAPI REST API, and an analytics layer for player comparisons, season summaries, weekly statistics, and leaderboards. A Next.js frontend will provide the interactive user interface for the platform.
 
@@ -23,6 +23,10 @@ Next.js Frontend
       ↓
 Fantasy Insights and Recommendations
 ```
+
+Fantasy IQ V1 separates decisions into three layers: the Analytics Engine creates quantitative recommendations, the Context Engine adds schedule and matchup evidence, and the AI Advisor reviews the compact evidence for contextual reasoning.
+
+The deterministic recommendation remains the default. When AI explicitly disagrees, has confidence of at least `0.65`, and selects a valid draft candidate or trade action, the AI recommendation becomes the final Fantasy IQ recommendation. If AI is uncertain or unavailable, the deterministic recommendation wins.
 
 ---
 

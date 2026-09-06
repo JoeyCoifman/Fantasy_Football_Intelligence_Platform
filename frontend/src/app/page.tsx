@@ -1,5 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import type { ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -10,35 +17,49 @@ import {
   Shield,
   SlidersHorizontal,
   TrendingUp,
+  Trophy,
+  LoaderCircle,
 } from "lucide-react";
 
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { useAuth } from "@/components/auth/auth-provider";
+import { listFantasyLeagues } from "@/lib/fantasy-team-api";
+import {
+  formatScoringFormat,
+  getReadableErrorMessage,
+} from "@/lib/league-format";
+import { fetchNewsDigest } from "@/lib/news-api";
+import type { FantasyLeague } from "@/types/fantasy-team";
+import type {
+  NewsDigestResponse,
+  NewsItem,
+} from "@/types/news";
+
+const NEWS_REFRESH_INTERVAL_MS =
+  15 * 60 * 1000;
+
 const quickLinks = [
+  { label: "Native leagues", href: "/leagues", icon: Trophy },
   { label: "Search players", href: "/players", icon: Search },
   { label: "Fantasy leaders", href: "/leaders", icon: BarChart3 },
   { label: "Compare players", href: "/compare", icon: ArrowLeftRight },
   { label: "Trade analyzer", href: "/trade-analyzer", icon: Shield },
 ];
 
-const headlines = [
-  "Waiver targets gaining late-round draft value",
-  "Volume profiles to trust before Week 1",
-  "Rookies with fantasy-relevant opportunity",
-];
-
 const workflowCards = [
+  {
+    label: "Manage",
+    title: "Open leagues",
+    detail: "Create, select, and configure native Fantasy IQ leagues",
+    href: "/leagues",
+    icon: Trophy,
+  },
   {
     label: "Research",
     title: "Find a player",
     detail: "Name, team, and position filters",
     href: "/players",
     icon: Search,
-  },
-  {
-    label: "Rank",
-    title: "Open leaders",
-    detail: "Fantasy, passing, rushing, receiving",
-    href: "/leaders",
-    icon: BarChart3,
   },
   {
     label: "Decide",
@@ -57,6 +78,103 @@ const scoreTiles = [
 ];
 
 export default function Home() {
+  const { session } = useAuth();
+  const [leagues, setLeagues] = useState<
+    FantasyLeague[]
+  >([]);
+  const [isLeaguesLoading, setIsLeaguesLoading] =
+    useState(true);
+  const [leaguesError, setLeaguesError] =
+    useState("");
+  const [newsDigest, setNewsDigest] =
+    useState<NewsDigestResponse | null>(null);
+  const [isNewsLoading, setIsNewsLoading] =
+    useState(true);
+  const [newsError, setNewsError] =
+    useState("");
+
+  const loadNews = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const digest = await fetchNewsDigest(
+          signal,
+        );
+        setNewsDigest(digest);
+        setNewsError("");
+      } catch (error) {
+        if (
+          error instanceof DOMException &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+
+        console.error(error);
+        setNewsError(
+          getReadableNewsError(error),
+        );
+      } finally {
+        setIsNewsLoading(false);
+      }
+    },
+    [],
+  );
+
+  const loadLeagues = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const nextLeagues =
+          await listFantasyLeagues(signal);
+        setLeagues(nextLeagues);
+        setLeaguesError("");
+      } catch (error) {
+        if (
+          error instanceof DOMException &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+
+        console.error(error);
+        setLeaguesError(
+          getReadableErrorMessage(
+            error,
+            "Leagues could not be loaded.",
+          ),
+        );
+      } finally {
+        setIsLeaguesLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void loadNews(controller.signal);
+
+      if (session) {
+        void loadLeagues(controller.signal);
+      } else {
+        setIsLeaguesLoading(false);
+      }
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loadLeagues, loadNews, session]);
+
+  useAutoRefresh({
+    enabled: true,
+    intervalMs: NEWS_REFRESH_INTERVAL_MS,
+    onRefresh: loadNews,
+  });
+
+  const primaryLeague = leagues[0] ?? null;
+
   return (
     <section className="mx-auto max-w-7xl">
       <div className="surface mb-5 overflow-hidden">
@@ -88,7 +206,47 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
+      {session ? (
+        <LeagueAccessPanel
+          league={primaryLeague}
+          leagueCount={leagues.length}
+          isLoading={isLeaguesLoading}
+          error={leaguesError}
+        />
+      ) : (
+        <div className="surface mb-5 overflow-hidden border-red-200">
+          <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-red-700">
+                Account Required
+              </p>
+              <h2 className="mt-1 text-2xl font-black text-neutral-950">
+                Sign in to open your leagues
+              </h2>
+              <p className="mt-1 text-sm font-semibold text-neutral-500">
+                Fantasy IQ now uses your account to show only your leagues,
+                teams, and commissioner tools.
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-5 py-3 text-sm font-black uppercase tracking-wide text-white transition hover:bg-red-800"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-300 bg-white px-5 py-3 text-sm font-black uppercase tracking-wide text-neutral-800 transition hover:bg-neutral-100"
+              >
+                Create Account
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
         <aside className="space-y-5">
           <div className="surface overflow-hidden">
             <div className="border-b border-neutral-100 px-4 py-3">
@@ -120,19 +278,20 @@ export default function Home() {
 
           <div className="surface p-4">
             <p className="text-xs font-black uppercase tracking-wide text-red-700">
-              Team Tools
+              League Tools
             </p>
             <h2 className="mt-2 text-lg font-black text-neutral-950">
-              Roster flow
+              Native league hub
             </h2>
             <p className="mt-2 text-sm leading-6 text-neutral-600">
-              Keep team, trade, and lineup work close to your player research.
+              Create leagues, open dashboards, edit settings, and route into
+              draft, roster, players, matchups, and standings.
             </p>
             <Link
-              href="/my-team"
+              href="/leagues"
               className="mt-4 inline-flex items-center gap-2 text-sm font-black uppercase text-red-700"
             >
-              Open team
+              Open leagues
               <ChevronRight size={16} />
             </Link>
           </div>
@@ -151,20 +310,29 @@ export default function Home() {
                     Elite NFL Command Center
                   </p>
                   <h2 className="mt-2 max-w-2xl text-3xl font-black leading-tight tracking-tight text-white sm:text-5xl">
-                    Own every NFL fantasy decision from one premium board.
+                    Run native leagues and every NFL fantasy decision from one
+                    command center.
                   </h2>
                   <p className="mt-4 max-w-xl text-sm leading-6 text-neutral-200 sm:text-base">
-                    Search players, inspect profiles, compare production, and
-                    move into roster decisions without leaving the platform.
+                    Create a Fantasy IQ league, manage settings, launch drafts,
+                    search players, and prepare for matchups without leaving the
+                    platform.
                   </p>
+                  <Link
+                    href="/leagues"
+                    className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-3 text-xs font-black uppercase tracking-wide text-white transition hover:bg-red-800 sm:w-auto"
+                  >
+                    Open Leagues
+                    <ChevronRight size={17} />
+                  </Link>
                 </div>
               </div>
 
               <div className="divide-y divide-neutral-100 bg-white">
                 {[
+                  ["Native Leagues", "Create and manage Fantasy IQ leagues", "/leagues"],
                   ["Player Search", "Find NFL profiles fast", "/players"],
                   ["Leaders", "Rank fantasy production", "/leaders"],
-                  ["Games", "Review matchup context", "/games"],
                 ].map(([label, detail, href]) => (
                   <Link
                     key={href}
@@ -273,28 +441,237 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="surface overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-neutral-100 px-3 py-2">
-              <TrendingUp size={14} className="text-red-700" />
-              <h2 className="text-xs font-black uppercase text-neutral-950">
-                Newswire
-              </h2>
-            </div>
-
-            <div className="divide-y divide-neutral-100">
-              {headlines.map((headline) => (
-                <div key={headline} className="px-3 py-2">
-                  <p className="text-xs font-semibold leading-5 text-neutral-700">
-                    {headline}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+          <NewswirePanel
+            digest={newsDigest}
+            isLoading={isNewsLoading}
+            error={newsError}
+          />
         </aside>
       </div>
     </section>
   );
+}
+
+function LeagueAccessPanel({
+  league,
+  leagueCount,
+  isLoading,
+  error,
+}: {
+  league: FantasyLeague | null;
+  leagueCount: number;
+  isLoading: boolean;
+  error: string;
+}) {
+  return (
+    <div className="surface mb-5 overflow-hidden border-red-200">
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 items-start gap-4 px-5 py-5 sm:px-6">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-red-700 text-white">
+            <Trophy size={23} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-black uppercase tracking-wider text-red-700">
+              Native League Access
+            </p>
+            {isLoading ? (
+              <div className="mt-2 flex items-center gap-2 font-semibold text-neutral-600">
+                <LoaderCircle
+                  size={18}
+                  className="animate-spin"
+                />
+                Loading leagues...
+              </div>
+            ) : league ? (
+              <>
+                <h2 className="mt-1 truncate text-2xl font-black text-neutral-950">
+                  Continue {league.name}
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-neutral-500">
+                  {league.season} / {league.team_count} teams /{" "}
+                  {formatScoringFormat(league.scoring_format)}
+                  {leagueCount > 1
+                    ? ` / ${leagueCount} leagues saved`
+                    : ""}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-1 text-2xl font-black text-neutral-950">
+                  Start a Fantasy IQ league
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-neutral-500">
+                  Create a native league, then use the league dashboard as your
+                  home base.
+                </p>
+              </>
+            )}
+            {error && (
+              <p className="mt-2 text-sm font-semibold text-red-700">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-2 border-t border-neutral-100 px-5 py-4 sm:grid-cols-3 lg:min-w-[420px] lg:border-l lg:border-t-0">
+          <Link
+            href={league ? `/leagues/${league.id}` : "/leagues"}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-3 text-sm font-black uppercase tracking-wide text-white transition hover:bg-red-800"
+          >
+            {league ? "Open League" : "Create League"}
+            <ChevronRight size={17} />
+          </Link>
+          <Link
+            href={league ? `/leagues/${league.id}/settings` : "/leagues"}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-3 text-sm font-black uppercase tracking-wide text-neutral-800 transition hover:bg-neutral-100"
+          >
+            Settings
+          </Link>
+          <Link
+            href="/leagues"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-3 text-sm font-black uppercase tracking-wide text-neutral-800 transition hover:bg-neutral-100"
+          >
+            All Leagues
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NewswirePanel({
+  digest,
+  isLoading,
+  error,
+}: {
+  digest: NewsDigestResponse | null;
+  isLoading: boolean;
+  error: string;
+}) {
+  const items = digest?.items ?? [];
+
+  return (
+    <div className="surface overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-3 py-2">
+        <span className="flex items-center gap-2">
+          <TrendingUp
+            size={14}
+            className="text-red-700"
+          />
+          <h2 className="text-xs font-black uppercase text-neutral-950">
+            Newswire
+          </h2>
+        </span>
+        <span className="text-[0.65rem] font-black uppercase tracking-wide text-neutral-400">
+          15 min
+        </span>
+      </div>
+
+      {digest?.ai_digest && (
+        <div className="border-b border-neutral-100 bg-red-50/60 px-3 py-3">
+          <p className="text-[0.68rem] font-black uppercase tracking-wide text-red-700">
+            AI Digest
+          </p>
+          <p className="mt-1 text-xs font-semibold leading-5 text-neutral-800">
+            {digest.ai_digest.result.summary}
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <div className="border-b border-neutral-100 px-3 py-2">
+          <p className="text-xs font-semibold leading-5 text-red-700">
+            {error}
+          </p>
+        </div>
+      )}
+
+      <div className="divide-y divide-neutral-100">
+        {isLoading && items.length === 0 ? (
+          <div className="px-3 py-3">
+            <p className="text-xs font-semibold leading-5 text-neutral-500">
+              Loading current headlines...
+            </p>
+          </div>
+        ) : items.length > 0 ? (
+          items.map((item) => (
+            <NewsItemRow
+              key={`${item.source}-${item.link}`}
+              item={item}
+            />
+          ))
+        ) : (
+          <div className="px-3 py-3">
+            <p className="text-xs font-semibold leading-5 text-neutral-500">
+              No current headlines are available.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {digest && (
+        <div className="border-t border-neutral-100 px-3 py-2">
+          <p className="text-[0.65rem] font-black uppercase tracking-wide text-neutral-400">
+            Updated {formatNewsTimestamp(digest.fetched_at)}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewsItemRow({
+  item,
+}: {
+  item: NewsItem;
+}) {
+  return (
+    <a
+      href={item.link}
+      target="_blank"
+      rel="noreferrer"
+      className="block px-3 py-2 transition hover:bg-neutral-50"
+    >
+      <p className="text-xs font-semibold leading-5 text-neutral-800">
+        {item.title}
+      </p>
+      <p className="mt-1 truncate text-[0.65rem] font-black uppercase tracking-wide text-neutral-400">
+        {item.source}
+        {item.published_at
+          ? ` / ${formatNewsTimestamp(item.published_at)}`
+          : ""}
+      </p>
+    </a>
+  );
+}
+
+function formatNewsTimestamp(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function getReadableNewsError(
+  error: unknown,
+) {
+  if (
+    error instanceof Error &&
+    error.message
+  ) {
+    return error.message;
+  }
+
+  return "Current news could not be loaded.";
 }
 
 function ModuleLink({

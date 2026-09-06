@@ -96,3 +96,7 @@ export function getTeamDisplayName(team: string | null | undefined) {
 export function getTeamNickname(team: string | null | undefined) {
   return getTeamMetadata(team)?.nickname ?? team ?? "Team";
 }
+
+export function listNflTeams() {
+  return TEAM_DATA;
+}

@@ -8,6 +8,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import PlayerAvatar from "@/components/player-avatar";
 import {
   EmptyState,
@@ -35,6 +36,7 @@ type FantasyLeader = {
   headshot: string | null;
   position: string | null;
   team: string | null;
+  bye_week?: number | null;
   games_played: number;
   total_fantasy_points: number;
   fantasy_points_per_game: number;
@@ -47,6 +49,7 @@ type PassingLeader = {
   headshot: string | null;
   position: string | null;
   team: string | null;
+  bye_week?: number | null;
   games_played?: number;
   attempts: number;
   completions: number;
@@ -64,6 +67,7 @@ type RushingLeader = {
   headshot: string | null;
   position: string | null;
   team: string | null;
+  bye_week?: number | null;
   games_played?: number;
   carries: number;
   rushing_yards: number;
@@ -78,6 +82,7 @@ type ReceivingLeader = {
   headshot: string | null;
   position: string | null;
   team: string | null;
+  bye_week?: number | null;
   games_played?: number;
   targets: number;
   receptions: number;
@@ -94,6 +99,7 @@ type WeeklyLeader = {
   headshot: string | null;
   position: string | null;
   team: string | null;
+  bye_week?: number | null;
   week: number;
   fantasy_points: number;
 };
@@ -733,6 +739,7 @@ function PlayerCell({
     player_id: string;
     display_name: string;
     headshot: string | null;
+    bye_week?: number | null;
   };
 }) {
   return (
@@ -748,6 +755,9 @@ function PlayerCell({
         />
 
         <span>{leader.display_name}</span>
+        <ByeWeekBadge
+          byeWeek={leader.bye_week}
+        />
       </Link>
     </td>
   );

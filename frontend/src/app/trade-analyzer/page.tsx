@@ -17,14 +17,26 @@ import {
   useState,
 } from "react";
 
+import { AIAnalysisCard } from "@/components/ai-analysis-card";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import PlayerAvatar from "@/components/player-avatar";
 import { PageHeader } from "@/components/platform-ui";
+import {
+  getAIAdvisorStatus,
+  requestTradeAIAnalysis,
+} from "@/lib/ai-advisor-api";
+import { cleanAIText } from "@/lib/ai-display";
+import type {
+  AIAdvisorResponse,
+  AITradeAnalysisRequest,
+} from "@/types/ai-advisor";
 import type {
   PaginatedPlayersResponse,
   PlayerSearchResult,
 } from "@/types/player";
 import type {
   ScoringFormat,
+  TradeAlgorithmVerdict,
   TradeAnalyzeRequest,
   TradeAnalyzeResponse,
   TradePlayerValue,
@@ -35,6 +47,8 @@ const API_BASE_URL =
 
 const SEARCH_DELAY_MS = 300;
 const MAX_PLAYERS_PER_SIDE = 10;
+const CURRENT_TEAM_STORAGE_KEY =
+  "fantasy-iq-current-team-id";
 
 type TradeSide = "TEAM_A" | "TEAM_B";
 
@@ -53,6 +67,12 @@ export default function TradeAnalyzerPage() {
 
   const [analysis, setAnalysis] =
     useState<TradeAnalyzeResponse | null>(null);
+  const [tradeAiAnalysis, setTradeAiAnalysis] =
+    useState<AIAdvisorResponse | null>(null);
+  const [isTradeAiLoading, setIsTradeAiLoading] =
+    useState(false);
+  const [tradeAiMessage, setTradeAiMessage] =
+    useState("");
 
   const [isAnalyzing, setIsAnalyzing] =
     useState(false);
@@ -71,6 +91,9 @@ export default function TradeAnalyzerPage() {
   function clearAnalysis() {
     latestAnalysisRequestKey.current = "";
     setAnalysis(null);
+    setTradeAiAnalysis(null);
+    setIsTradeAiLoading(false);
+    setTradeAiMessage("");
   }
 
   async function analyzeTrade() {
@@ -101,6 +124,8 @@ export default function TradeAnalyzerPage() {
       season,
       season_type: "REG",
       scoring_format: scoringFormat,
+      include_ai: true,
+      fantasy_team_id: readCurrentTeamId(),
     };
 
     const requestKey = JSON.stringify(
@@ -148,6 +173,11 @@ export default function TradeAnalyzerPage() {
         requestKey
       ) {
         setAnalysis(data);
+        void loadTradeAI(
+          requestKey,
+          requestPayload,
+          data,
+        );
       }
     } catch (error) {
       console.error(error);
@@ -164,6 +194,72 @@ export default function TradeAnalyzerPage() {
       }
     } finally {
       setIsAnalyzing(false);
+    }
+  }
+
+  async function loadTradeAI(
+    requestKey: string,
+    requestPayload: TradeAnalyzeRequest,
+    deterministicAnalysis: TradeAnalyzeResponse,
+  ) {
+    setTradeAiAnalysis(
+      deterministicAnalysis.ai_analysis ?? null,
+    );
+
+    if (deterministicAnalysis.ai_analysis) {
+      setIsTradeAiLoading(false);
+      setTradeAiMessage("");
+      return;
+    }
+
+    setIsTradeAiLoading(true);
+    setTradeAiMessage("");
+
+    try {
+      const status =
+        await getAIAdvisorStatus();
+
+      if (status.status === "unavailable") {
+        setTradeAiAnalysis(null);
+        setTradeAiMessage(
+          "AI analysis unavailable. Deterministic trade score still active.",
+        );
+        return;
+      }
+
+      const aiPayload =
+        buildTradeAIRequest(
+          requestPayload,
+          deterministicAnalysis,
+        );
+      const aiAnalysis =
+        await requestTradeAIAnalysis(aiPayload);
+
+      if (
+        latestAnalysisRequestKey.current ===
+        requestKey
+      ) {
+        setTradeAiAnalysis(aiAnalysis);
+      }
+    } catch (error) {
+      console.error(error);
+
+      if (
+        latestAnalysisRequestKey.current ===
+        requestKey
+      ) {
+        setTradeAiAnalysis(null);
+        setTradeAiMessage(
+          "AI analysis unavailable. Deterministic trade score still active.",
+        );
+      }
+    } finally {
+      if (
+        latestAnalysisRequestKey.current ===
+        requestKey
+      ) {
+        setIsTradeAiLoading(false);
+      }
     }
   }
 
@@ -309,7 +405,7 @@ export default function TradeAnalyzerPage() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_auto_1fr]">
         <TradePackage
-          label="You Send"
+          label="Team A - You Send"
           side="TEAM_A"
           players={teamAPlayers}
           onAddPlayer={addPlayer}
@@ -323,7 +419,7 @@ export default function TradeAnalyzerPage() {
         </div>
 
         <TradePackage
-          label="You Receive"
+          label="Team B - You Receive"
           side="TEAM_B"
           players={teamBPlayers}
           onAddPlayer={addPlayer}
@@ -359,7 +455,15 @@ export default function TradeAnalyzerPage() {
         )}
       </button>
 
-      <TradeVerdict analysis={analysis} />
+      <TradeVerdict
+        analysis={analysis}
+        aiAnalysis={
+          analysis?.ai_analysis ??
+          tradeAiAnalysis
+        }
+        isAiLoading={isTradeAiLoading}
+        aiMessage={tradeAiMessage}
+      />
     </section>
   );
 }
@@ -602,6 +706,12 @@ function PlayerSearch({
                   {player.latest_team ??
                     "Free Agent"}
                 </p>
+                <div className="mt-2">
+                  <ByeWeekBadge
+                    byeWeek={player.bye_week}
+                    showUnavailable
+                  />
+                </div>
               </div>
 
               <Plus
@@ -641,6 +751,12 @@ function SelectedPlayerCard({
           {" / "}
           {player.latest_team ?? "Free Agent"}
         </p>
+        <div className="mt-2">
+          <ByeWeekBadge
+            byeWeek={player.bye_week}
+            showUnavailable
+          />
+        </div>
       </div>
 
       <button
@@ -657,8 +773,14 @@ function SelectedPlayerCard({
 
 function TradeVerdict({
   analysis,
+  aiAnalysis,
+  isAiLoading,
+  aiMessage,
 }: {
   analysis: TradeAnalyzeResponse | null;
+  aiAnalysis: AIAdvisorResponse | null;
+  isAiLoading: boolean;
+  aiMessage: string;
 }) {
   if (!analysis) {
     return (
@@ -684,114 +806,134 @@ function TradeVerdict({
 
   const verdictDetails =
     getTradeVerdictDetails(analysis);
+  const finalDecision =
+    resolveFinalTradeDecision(
+      analysis,
+      aiAnalysis,
+    );
+  const deterministicReasons =
+    getDeterministicReasons(analysis);
 
   return (
     <section className="mt-6 space-y-5">
       <div className="rounded-lg bg-neutral-900 p-6 text-white shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div className="max-w-3xl">
-            <p className="text-xs font-black uppercase tracking-widest text-red-300">
-              Trade Verdict
-            </p>
+        <div className="max-w-4xl">
+          <p className="text-xs font-black uppercase tracking-widest text-red-300">
+            Final Fantasy IQ Verdict
+          </p>
 
-            <h2 className="mt-2 text-3xl font-black">
-              {formatRecommendation(
-                analysis.recommendation,
+          <h2 className="mt-2 text-3xl font-black">
+            {formatTradeVerdict(
+              finalDecision.verdict,
+            )}
+          </h2>
+
+          <p className="mt-3 max-w-3xl leading-7 text-neutral-300">
+            {finalDecision.summary}
+          </p>
+
+          <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
+            <VerdictDetail
+              label="Algorithm Verdict"
+              value={formatTradeVerdict(
+                getAlgorithmVerdict(analysis),
               )}
-            </h2>
-
-            <p className="mt-3 max-w-3xl leading-7 text-neutral-300">
-              {analysis.summary}
-            </p>
-
-            <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-              <VerdictDetail
-                label="Value Difference"
-                value={
-                  verdictDetails.valueDifferenceLabel
-                }
-              />
-
-              <VerdictDetail
-                label="Favoured Side"
-                value={
-                  verdictDetails.favouredSideLabel
-                }
-              />
-
-              <VerdictDetail
-                label="Highest-Value Player"
-                value={
-                  verdictDetails.highestPlayerLabel
-                }
-              />
-
-              <VerdictDetail
-                label="Package Size"
-                value={
-                  verdictDetails.packageSizeLabel
-                }
-              />
-            </div>
-          </div>
-
-          <div className="min-w-56 rounded-lg bg-white p-4 text-neutral-950">
-            <p className="text-xs font-black uppercase tracking-wide text-neutral-500">
-              Fairness Score
-            </p>
-
-            <p className="mt-2 text-center text-4xl font-black text-red-700">
-              {analysis.fairness_score.toFixed(
-                1,
-              )}
-            </p>
-
-            <p className="text-center text-sm font-bold text-neutral-500">
-              out of 100
-            </p>
-
-            <FairnessMeter
-              score={
-                analysis.fairness_score
+            />
+            <VerdictDetail
+              label="AI Verdict"
+              value={
+                formatAIVerdict(
+                  analysis,
+                  aiAnalysis,
+                )
+              }
+            />
+            <VerdictDetail
+              label="Final Source"
+              value={
+                finalDecision.source ===
+                "ai_override"
+                  ? "AI Override"
+                  : "Fantasy IQ"
               }
             />
           </div>
         </div>
       </div>
 
-      <ReplacementBaselines
-        season={analysis.season}
-        scoringFormat={analysis.scoring_format}
-        replacementLevels={
-          analysis.replacement_levels
+      <WhyRecommendation
+        reasons={
+          finalDecision.source ===
+          "ai_override"
+            ? [
+                finalDecision.summary,
+                ...deterministicReasons,
+              ].slice(0, 4)
+            : deterministicReasons
         }
       />
 
-      <CalculationExplanation />
+      <RawValueSummary analysis={analysis} />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <TradeResultSide
-          title="You Send"
-          result={analysis.team_a}
-          favoured={
-            analysis.winning_side === "TEAM_A"
-          }
-          highestPlayerIds={
-            verdictDetails.highestPlayerIds
-          }
-        />
+      <RosterImpactSummary
+        impact={getRosterImpact(analysis)}
+      />
 
-        <TradeResultSide
-          title="You Receive"
-          result={analysis.team_b}
-          favoured={
-            analysis.winning_side === "TEAM_B"
-          }
-          highestPlayerIds={
-            verdictDetails.highestPlayerIds
-          }
-        />
-      </div>
+      <TradeBalancePanel analysis={analysis} />
+
+      <AIAnalysisCard
+        title="Fantasy IQ AI Analysis"
+        analysis={aiAnalysis}
+        isLoading={isAiLoading}
+        unavailableMessage={
+          aiMessage ||
+          "AI analysis unavailable. Deterministic trade score still active."
+        }
+      />
+
+      <details className="surface p-5">
+        <summary className="cursor-pointer text-sm font-black uppercase tracking-wide text-neutral-950">
+          Technical Details
+        </summary>
+
+        <div className="mt-5 space-y-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <TradeResultSide
+              title="Team A"
+              subtitle="You Send"
+              result={analysis.team_a}
+              favoured={
+                analysis.winning_side === "TEAM_A"
+              }
+              highestPlayerIds={
+                verdictDetails.highestPlayerIds
+              }
+            />
+
+            <TradeResultSide
+              title="Team B"
+              subtitle="You Receive"
+              result={analysis.team_b}
+              favoured={
+                analysis.winning_side === "TEAM_B"
+              }
+              highestPlayerIds={
+                verdictDetails.highestPlayerIds
+              }
+            />
+          </div>
+
+          <ReplacementBaselines
+            season={analysis.season}
+            scoringFormat={analysis.scoring_format}
+            replacementLevels={
+              analysis.replacement_levels
+            }
+          />
+
+          <CalculationExplanation />
+        </div>
+      </details>
     </section>
   );
 }
@@ -810,6 +952,240 @@ function VerdictDetail({
       </p>
 
       <p className="mt-1 font-bold leading-5 text-white">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function WhyRecommendation({
+  reasons,
+}: {
+  reasons: string[];
+}) {
+  return (
+    <section className="surface p-5">
+      <h3 className="text-sm font-black uppercase tracking-wide text-neutral-950">
+        Why Fantasy IQ Recommends This
+      </h3>
+      <ul className="mt-3 space-y-2">
+        {reasons.slice(0, 4).map((reason) => (
+          <li
+            key={reason}
+            className="flex gap-2 text-sm leading-6 text-neutral-700"
+          >
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-700" />
+            <span>{reason}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RawValueSummary({
+  analysis,
+}: {
+  analysis: TradeAnalyzeResponse;
+}) {
+  const rawValueSent =
+    getRawValueSent(analysis);
+  const rawValueReceived =
+    getRawValueReceived(analysis);
+  const rawValueDelta =
+    getRawValueDelta(analysis);
+  const rawValueDeltaPercent =
+    getRawValueDeltaPercent(analysis);
+
+  return (
+    <section className="surface p-5">
+      <h3 className="text-sm font-black uppercase tracking-wide text-neutral-950">
+        Raw Trade Value
+      </h3>
+      <p className="mt-1 text-sm leading-6 text-neutral-600">
+        Pure player-value math before roster fit.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-4">
+        <SummaryMetric
+          label="Team A - You Send"
+          value={rawValueSent.toFixed(
+            2,
+          )}
+        />
+        <SummaryMetric
+          label="Team B - You Receive"
+          value={rawValueReceived.toFixed(
+            2,
+          )}
+        />
+        <SummaryMetric
+          label="Raw Difference"
+          value={formatSignedValue(
+            rawValueDelta,
+          )}
+          tone={
+            rawValueDelta >= 0
+              ? "good"
+              : "bad"
+          }
+        />
+        <SummaryMetric
+          label="Raw Difference %"
+          value={`${formatSignedValue(
+            rawValueDeltaPercent,
+          )}%`}
+          tone={
+            rawValueDeltaPercent >= 0
+              ? "good"
+              : "bad"
+          }
+        />
+      </div>
+    </section>
+  );
+}
+
+function RosterImpactSummary({
+  impact,
+}: {
+  impact: TradeAnalyzeResponse["roster_impact"];
+}) {
+  return (
+    <section className="surface p-5">
+      <h3 className="text-sm font-black uppercase tracking-wide text-neutral-950">
+        Roster-Adjusted Impact
+      </h3>
+      <p className="mt-1 text-sm leading-6 text-neutral-600">
+        Simulates your saved roster after the
+        trade, including starter replacement
+        and weighted bench depth.
+      </p>
+
+      {!impact.available ? (
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800">
+          {impact.unavailable_reason ??
+            "Roster-adjusted analysis is unavailable."}
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SummaryMetric
+            label="Starter Impact"
+            value={formatNullableSignedValue(
+              impact.starter_impact,
+            )}
+            tone={getMetricTone(
+              impact.starter_impact,
+            )}
+          />
+          <SummaryMetric
+            label="Replacement Adjustment"
+            value={formatNullableSignedValue(
+              impact.replacement_adjustment,
+            )}
+            tone={getMetricTone(
+              impact.replacement_adjustment,
+            )}
+          />
+          <SummaryMetric
+            label="Depth Impact"
+            value={formatNullableSignedValue(
+              impact.depth_impact,
+            )}
+            tone={getMetricTone(
+              impact.depth_impact,
+            )}
+          />
+          <SummaryMetric
+            label="Net Roster Impact"
+            value={formatNullableSignedValue(
+              impact.net_roster_impact,
+            )}
+            tone={getMetricTone(
+              impact.net_roster_impact,
+            )}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TradeBalancePanel({
+  analysis,
+}: {
+  analysis: TradeAnalyzeResponse;
+}) {
+  const tradeBalanceScore =
+    getTradeBalanceScore(analysis);
+
+  return (
+    <section className="surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div className="max-w-2xl">
+          <h3 className="text-sm font-black uppercase tracking-wide text-neutral-950">
+            Trade Balance
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-neutral-600">
+            Measures how close the raw values
+            exchanged are. A balanced trade can
+            still be bad for your roster.
+          </p>
+        </div>
+
+        <div className="min-w-56 rounded-lg bg-neutral-50 p-4 text-neutral-950">
+          <p className="text-xs font-black uppercase tracking-wide text-neutral-500">
+            Value Balance
+          </p>
+          <p className="mt-2 text-center text-4xl font-black text-red-700">
+            {tradeBalanceScore.toFixed(
+              1,
+            )}
+          </p>
+          <p className="text-center text-sm font-bold text-neutral-500">
+            out of 100
+          </p>
+          <FairnessMeter
+            score={tradeBalanceScore}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SummaryMetric({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  tone?: "neutral" | "good" | "bad";
+}) {
+  return (
+    <div
+      className={[
+        "rounded-lg border px-4 py-3",
+        tone === "good"
+          ? "border-emerald-200 bg-emerald-50"
+          : tone === "bad"
+          ? "border-red-200 bg-red-50"
+          : "border-neutral-200 bg-neutral-50",
+      ].join(" ")}
+    >
+      <p className="text-[0.68rem] font-black uppercase tracking-wide text-neutral-500">
+        {label}
+      </p>
+      <p
+        className={[
+          "mt-1 text-2xl font-black",
+          tone === "good"
+            ? "text-emerald-700"
+            : tone === "bad"
+            ? "text-red-700"
+            : "text-neutral-950",
+        ].join(" ")}
+      >
         {value}
       </p>
     </div>
@@ -978,11 +1354,13 @@ function CalculationExplanation() {
 
 function TradeResultSide({
   title,
+  subtitle,
   result,
   favoured,
   highestPlayerIds,
 }: {
   title: string;
+  subtitle: string;
   result: TradeAnalyzeResponse["team_a"];
   favoured: boolean;
   highestPlayerIds: Set<string>;
@@ -1000,6 +1378,9 @@ function TradeResultSide({
         <div>
           <p className="text-xs font-black uppercase tracking-wide text-neutral-500">
             {title}
+          </p>
+          <p className="mt-1 text-sm font-black uppercase tracking-wide text-red-700">
+            {subtitle}
           </p>
 
           <p className="mt-1 text-3xl font-black text-neutral-950">
@@ -1052,7 +1433,7 @@ function TradeValueRow({
             </p>
 
             {isHighestValuePlayer && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-2 py-1 text-[0.68rem] font-black uppercase tracking-wide text-white">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[0.68rem] font-black uppercase tracking-wide text-white ring-2 ring-emerald-200">
                 <Award
                   size={12}
                   aria-hidden="true"
@@ -1069,6 +1450,12 @@ function TradeValueRow({
             {playerValue.player.latest_team ??
               "Free Agent"}
           </p>
+          <div className="mt-2">
+            <ByeWeekBadge
+              byeWeek={playerValue.player.bye_week}
+              showUnavailable
+            />
+          </div>
         </div>
 
         <div className="shrink-0 sm:text-right">
@@ -1219,25 +1606,152 @@ function SettingSelect({
   );
 }
 
-function formatRecommendation(
-  recommendation: TradeAnalyzeResponse["recommendation"],
+function resolveFinalTradeDecision(
+  analysis: TradeAnalyzeResponse,
+  aiAnalysis: AIAdvisorResponse | null,
 ) {
-  const labels: Record<
-    TradeAnalyzeResponse["recommendation"],
-    string
-  > = {
-    STRONGLY_FAVOURS_TEAM_A:
-      "Strongly Favours You Send",
-    SLIGHTLY_FAVOURS_TEAM_A:
-      "Slightly Favours You Send",
-    FAIR: "Fair Trade",
-    SLIGHTLY_FAVOURS_TEAM_B:
-      "Slightly Favours You Receive",
-    STRONGLY_FAVOURS_TEAM_B:
-      "Strongly Favours You Receive",
-  };
+  const metadata =
+    aiAnalysis?.decision_metadata;
+  const finalAction =
+    analysis.final_action ??
+    tradeVerdictToAction(
+      analysis.final_verdict ??
+        metadata?.final_verdict ??
+        getAlgorithmVerdict(analysis),
+    );
+  const finalVerdict =
+    analysis.final_verdict ??
+    metadata?.final_verdict ??
+    getAlgorithmVerdict(analysis);
+  const finalSource =
+    analysis.final_verdict_source ??
+    metadata?.final_verdict_source ??
+    "algorithm";
 
-  return labels[recommendation];
+  if (
+    finalSource === "ai_override" &&
+    finalAction
+  ) {
+    return {
+      action: finalAction,
+      verdict: finalVerdict,
+      source: "ai_override" as const,
+      summary: cleanAIText(
+        analysis.final_summary ??
+          analysis.summary,
+      ),
+    };
+  }
+
+  return {
+    action: finalAction,
+    verdict: finalVerdict,
+    source: "algorithm" as const,
+    summary:
+      analysis.final_summary ??
+      analysis.summary,
+  };
+}
+
+function tradeVerdictToAction(
+  verdict: TradeAlgorithmVerdict,
+) {
+  if (
+    verdict === "ACCEPT" ||
+    verdict === "LEAN_ACCEPT"
+  ) {
+    return "accept" as const;
+  }
+
+  if (
+    verdict === "REJECT" ||
+    verdict === "LEAN_REJECT"
+  ) {
+    return "reject" as const;
+  }
+
+  return "hold" as const;
+}
+
+function tradeActionToVerdict(
+  action: "accept" | "reject" | "hold",
+): TradeAlgorithmVerdict {
+  if (action === "accept") {
+    return "ACCEPT" as const;
+  }
+
+  if (action === "reject") {
+    return "REJECT" as const;
+  }
+
+  return "NEUTRAL" as const;
+}
+
+function algorithmTradeAction(
+  winningSide: TradeAnalyzeResponse["winning_side"],
+) {
+  if (winningSide === "TEAM_B") {
+    return "accept" as const;
+  }
+
+  if (winningSide === "TEAM_A") {
+    return "reject" as const;
+  }
+
+  return "hold" as const;
+}
+
+function formatTradeVerdict(
+  verdict?: TradeAlgorithmVerdict | null,
+) {
+  const safeVerdict = verdict ?? "NEUTRAL";
+
+  return safeVerdict
+    .replace("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) =>
+      letter.toUpperCase(),
+    );
+}
+
+function formatAIVerdict(
+  analysis: TradeAnalyzeResponse,
+  aiAnalysis: AIAdvisorResponse | null,
+) {
+  const aiVerdict =
+    analysis.ai_verdict ??
+    aiAnalysis?.decision_metadata
+      ?.ai_verdict;
+
+  if (!aiAnalysis && !aiVerdict) {
+    return "Unavailable";
+  }
+
+  if (!aiVerdict) {
+    return "Uncertain";
+  }
+
+  const agreement =
+    analysis.ai_agreement ??
+    aiAnalysis?.decision_metadata
+      ?.ai_agreement;
+
+  const suffix =
+    agreement === "agree"
+      ? " - Agrees"
+      : agreement === "disagree"
+      ? analysis.ai_override_applied ||
+        aiAnalysis?.decision_metadata
+          ?.ai_override_applied
+        ? " - Override"
+        : " - Low Confidence"
+      : agreement === "uncertain"
+      ? " - Uncertain"
+      : "";
+
+  return `${formatTradeVerdict(
+    aiVerdict,
+  )}${suffix}`;
 }
 
 function getTradeVerdictDetails(
@@ -1267,6 +1781,15 @@ function getTradeVerdictDetails(
         playerValue.player.player_id,
     ),
   );
+  const receiveDifference = roundToTwo(
+    analysis.team_b.total_value -
+      analysis.team_a.total_value,
+  );
+  const highestPlayerSide =
+    getHighestPlayerSideLabel(
+      highestPlayers,
+      analysis,
+    );
 
   return {
     valueDifferenceLabel:
@@ -1282,8 +1805,93 @@ function getTradeVerdictDetails(
     )} vs. ${formatPlayerCount(
       analysis.team_b.players.length,
     )}`,
+    reasoning: [
+      `Team A is the side you send away; Team B is the side you receive.`,
+      buildValueGapReason(
+        receiveDifference,
+        analysis,
+      ),
+      `Fairness score is ${analysis.fairness_score.toFixed(
+        1,
+      )}/100, which reads as ${getFairnessClassification(
+        analysis.fairness_score,
+      ).toLowerCase()}.`,
+      `${formatPlayerList(
+        highestPlayers,
+      )} is the highest-value player in the deal at ${highestTradeValue.toFixed(
+        2,
+      )}, and that value sits on ${highestPlayerSide}.`,
+      `Package size is ${formatPlayerCount(
+        analysis.team_a.players.length,
+      )} sent for ${formatPlayerCount(
+        analysis.team_b.players.length,
+      )} received, so depth versus star value matters here.`,
+    ],
     highestPlayerIds,
   };
+}
+
+function buildValueGapReason(
+  receiveDifference: number,
+  analysis: TradeAnalyzeResponse,
+) {
+  if (receiveDifference === 0) {
+    return `Team B (You Receive) and Team A (You Send) are even at ${analysis.team_b.total_value.toFixed(
+      2,
+    )} total value.`;
+  }
+
+  if (receiveDifference > 0) {
+    return `Team B (You Receive) is ahead by ${receiveDifference.toFixed(
+      2,
+    )} total value: ${analysis.team_b.total_value.toFixed(
+      2,
+    )} versus Team A at ${analysis.team_a.total_value.toFixed(
+      2,
+    )}.`;
+  }
+
+  return `Team A (You Send) is ahead by ${Math.abs(
+    receiveDifference,
+  ).toFixed(
+    2,
+  )} total value: ${analysis.team_a.total_value.toFixed(
+    2,
+  )} versus Team B at ${analysis.team_b.total_value.toFixed(
+    2,
+  )}.`;
+}
+
+function getHighestPlayerSideLabel(
+  highestPlayers: TradePlayerValue[],
+  analysis: TradeAnalyzeResponse,
+) {
+  const teamAIds = new Set(
+    analysis.team_a.players.map(
+      (playerValue) =>
+        playerValue.player.player_id,
+    ),
+  );
+  const hasTeamAPlayer = highestPlayers.some(
+    (playerValue) =>
+      teamAIds.has(
+        playerValue.player.player_id,
+      ),
+  );
+  const hasTeamBPlayer = highestPlayers.some(
+    (playerValue) =>
+      !teamAIds.has(
+        playerValue.player.player_id,
+      ),
+  );
+
+  if (hasTeamAPlayer && hasTeamBPlayer) {
+    return "both sides";
+  }
+
+  return hasTeamAPlayer
+    ? "Team A (You Send)"
+    : "Team B (You Receive)";
 }
 
 function formatValueDifferenceLabel(
@@ -1348,6 +1956,141 @@ function formatWinningSide(
   return labels[winningSide];
 }
 
+function getRawValueSent(
+  analysis: TradeAnalyzeResponse,
+) {
+  return (
+    analysis.raw_value_sent ??
+    analysis.team_a.total_value
+  );
+}
+
+function getRawValueReceived(
+  analysis: TradeAnalyzeResponse,
+) {
+  return (
+    analysis.raw_value_received ??
+    analysis.team_b.total_value
+  );
+}
+
+function getRawValueDelta(
+  analysis: TradeAnalyzeResponse,
+) {
+  return (
+    analysis.raw_value_delta ??
+    roundToTwo(
+      getRawValueReceived(analysis) -
+        getRawValueSent(analysis),
+    )
+  );
+}
+
+function getRawValueDeltaPercent(
+  analysis: TradeAnalyzeResponse,
+) {
+  if (
+    typeof analysis.raw_value_delta_percent ===
+    "number"
+  ) {
+    return analysis.raw_value_delta_percent;
+  }
+
+  const sentValue = getRawValueSent(analysis);
+
+  return sentValue
+    ? Math.round(
+        (getRawValueDelta(analysis) /
+          sentValue) *
+          1000,
+      ) / 10
+    : 0;
+}
+
+function getTradeBalanceScore(
+  analysis: TradeAnalyzeResponse,
+) {
+  return (
+    analysis.trade_balance_score ??
+    analysis.fairness_score
+  );
+}
+
+function getAlgorithmVerdict(
+  analysis: TradeAnalyzeResponse,
+): TradeAlgorithmVerdict {
+  if (analysis.algorithm_verdict) {
+    return analysis.algorithm_verdict;
+  }
+
+  if (analysis.algorithm_action) {
+    return tradeActionToVerdict(
+      analysis.algorithm_action,
+    );
+  }
+
+  if (analysis.final_action) {
+    return tradeActionToVerdict(
+      analysis.final_action,
+    );
+  }
+
+  return tradeActionToVerdict(
+    algorithmTradeAction(
+      analysis.winning_side,
+    ),
+  );
+}
+
+function getRosterImpact(
+  analysis: TradeAnalyzeResponse,
+): TradeAnalyzeResponse["roster_impact"] {
+  return (
+    analysis.roster_impact ?? {
+      available: false,
+      unavailable_reason:
+        "Roster-adjusted analysis is unavailable for this older trade response. Re-analyze after the backend reloads.",
+      raw_value_delta:
+        getRawValueDelta(analysis),
+      replacement_adjustment: null,
+      starter_impact: null,
+      position_need_adjustment: null,
+      depth_impact: null,
+      net_roster_impact: null,
+      pre_trade_starter_value: null,
+      post_trade_starter_value: null,
+      pre_trade_depth_value: null,
+      post_trade_depth_value: null,
+    }
+  );
+}
+
+function getDeterministicReasons(
+  analysis: TradeAnalyzeResponse,
+) {
+  if (
+    analysis.deterministic_reasons?.length
+  ) {
+    return analysis.deterministic_reasons;
+  }
+
+  return [
+    `Team A is the side you send away; Team B is the side you receive.`,
+    getRawValueDelta(analysis) >= 0
+      ? `You gain ${formatSignedValue(
+          getRawValueDelta(analysis),
+        )} in raw player value.`
+      : `You lose ${formatSignedValue(
+          getRawValueDelta(analysis),
+        )} in raw player value.`,
+    `Trade balance is ${getTradeBalanceScore(
+      analysis,
+    ).toFixed(
+      1,
+    )}/100, which measures raw value balance only.`,
+  ];
+}
+
 function getFairnessClassification(
   score: number,
 ) {
@@ -1410,6 +2153,152 @@ function formatSignedValue(value: number) {
     : formattedValue;
 }
 
+function formatNullableSignedValue(
+  value: number | null,
+) {
+  return typeof value === "number"
+    ? formatSignedValue(value)
+    : "-";
+}
+
+function getMetricTone(
+  value: number | null,
+): "neutral" | "good" | "bad" {
+  if (typeof value !== "number") {
+    return "neutral";
+  }
+
+  if (value > 0.25) {
+    return "good";
+  }
+
+  if (value < -0.25) {
+    return "bad";
+  }
+
+  return "neutral";
+}
+
 function roundToTwo(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function readCurrentTeamId() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  const storedTeamId =
+    window.localStorage.getItem(
+      CURRENT_TEAM_STORAGE_KEY,
+    );
+
+  if (!storedTeamId) {
+    return null;
+  }
+
+  const parsedTeamId = Number.parseInt(
+    storedTeamId,
+    10,
+  );
+
+  return Number.isFinite(parsedTeamId)
+    ? parsedTeamId
+    : null;
+}
+
+function buildTradeAIRequest(
+  requestPayload: TradeAnalyzeRequest,
+  analysis: TradeAnalyzeResponse,
+): AITradeAnalysisRequest {
+  return {
+    league_id: requestPayload.league_id ?? 0,
+    season: analysis.season,
+    week: requestPayload.week ?? 1,
+    scoring_format: analysis.scoring_format,
+    giving_player_ids:
+      requestPayload.team_a_player_ids,
+    receiving_player_ids:
+      requestPayload.team_b_player_ids,
+    algorithm_analysis: {
+      value_difference:
+        analysis.value_difference,
+      raw_value_sent:
+        getRawValueSent(analysis),
+      raw_value_received:
+        getRawValueReceived(analysis),
+      raw_value_delta:
+        getRawValueDelta(analysis),
+      raw_value_delta_percent:
+        getRawValueDeltaPercent(analysis),
+      trade_balance_score:
+        getTradeBalanceScore(analysis),
+      trade_balance_label:
+        analysis.trade_balance_label ??
+        getFairnessClassification(
+          getTradeBalanceScore(analysis),
+        ),
+      roster_impact:
+        getRosterImpact(analysis),
+      algorithm_verdict:
+        getAlgorithmVerdict(analysis),
+      algorithm_action:
+        analysis.algorithm_action ??
+        algorithmTradeAction(
+          analysis.winning_side,
+        ),
+      deterministic_reasons:
+        getDeterministicReasons(analysis),
+      recommendation:
+        analysis.recommendation,
+      winning_side: analysis.winning_side,
+      summary: analysis.summary,
+      side_labels: {
+        team_a: "You Send",
+        team_b: "You Receive",
+      },
+      team_a_total_value:
+        analysis.team_a.total_value,
+      team_b_total_value:
+        analysis.team_b.total_value,
+      team_a_players: analysis.team_a.players.map(
+        compactTradePlayer,
+      ),
+      team_b_players: analysis.team_b.players.map(
+        compactTradePlayer,
+      ),
+    },
+    team_context:
+      requestPayload.team_context ?? {
+        availability:
+          "No selected team or league context in Trade Analyzer UI.",
+      },
+  };
+}
+
+function compactTradePlayer(
+  playerValue: TradePlayerValue,
+) {
+  return {
+    player_id: playerValue.player.player_id,
+    display_name:
+      playerValue.player.display_name,
+    position: playerValue.player.position,
+    team: playerValue.player.latest_team,
+    games_played:
+      playerValue.player.games_played,
+    fantasy_points_per_game:
+      playerValue.player
+        .fantasy_points_per_game,
+    trade_value: playerValue.trade_value,
+    base_value: playerValue.base_value,
+    replacement_level:
+      playerValue.replacement_level,
+    value_over_replacement:
+      playerValue.value_over_replacement,
+    workload_bonus:
+      playerValue.workload_bonus,
+    elite_player_premium:
+      playerValue.elite_player_premium,
+  };
 }

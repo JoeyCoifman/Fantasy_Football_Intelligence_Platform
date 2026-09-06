@@ -6,8 +6,11 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
+  ClipboardList,
+  ClipboardPenLine,
   Gamepad2,
   Home,
+  Trophy,
   Menu,
   Search,
   Settings,
@@ -16,15 +19,20 @@ import {
   X,
 } from "lucide-react";
 
+import { AccountMenu } from "@/components/account-menu";
 import DataStatusBadge from "@/components/data-status-badge";
 
 const navigationItems = [
-  { label: "Home", href: "/", icon: Home },
+  { label: "Dashboard", href: "/dashboard", icon: Home },
+  { label: "My Leagues", href: "/leagues", icon: Trophy },
   { label: "Players", href: "/players", icon: Search },
+  { label: "Projections", href: "/projections", icon: BarChart3 },
   { label: "Compare", href: "/compare", icon: ArrowLeftRight },
   { label: "Games", href: "/games", icon: Gamepad2 },
   { label: "Leaders", href: "/leaders", icon: BarChart3 },
   { label: "My Team", href: "/my-team", icon: Users },
+  { label: "Draft", href: "/draft-assistant", icon: ClipboardList },
+  { label: "Draft Simulator", href: "/draft-simulator", icon: ClipboardPenLine },
   { label: "Trades", href: "/trade-analyzer", icon: Shield },
   { label: "Operations", href: "/system-status", icon: Shield },
   { label: "Settings", href: "/settings", icon: Settings },
@@ -92,6 +100,10 @@ export default function Sidebar() {
           <DataStatusBadge />
         </div>
 
+        <div className="hidden min-w-0 shrink-0 xl:block">
+          <AccountMenu />
+        </div>
+
         <button
           type="button"
           aria-label="Open navigation menu"
@@ -121,6 +133,10 @@ export default function Sidebar() {
             <DataStatusBadge />
           </div>
 
+          <div className="border-t border-white/10 px-4 py-3">
+            <AccountMenu onCloseNavigation={closeMenu} />
+          </div>
+
           <nav className="mx-auto grid max-w-7xl gap-1 px-4 pb-4">
             {navigationItems.map((item) => {
               const Icon = item.icon;
@@ -148,6 +164,7 @@ export default function Sidebar() {
               );
             })}
           </nav>
+
         </div>
       )}
     </header>

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { LoaderCircle, Search, X } from "lucide-react";
 import PlayerAvatar from "@/components/player-avatar";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import { TeamBadge } from "@/components/team-identity";
 
 export type AutocompletePlayer = {
@@ -19,6 +20,7 @@ export type AutocompletePlayer = {
   jersey_number: number | null;
   headshot: string | null;
   college_name: string | null;
+  bye_week: number | null;
 };
 
 type PlayerSearchResponse = {
@@ -293,6 +295,11 @@ export default function PlayerAutocomplete({
                 ? ` / #${selectedPlayer.jersey_number}`
                 : ""}
             </p>
+            <div className="mt-2">
+              <ByeWeekBadge
+                byeWeek={selectedPlayer.bye_week}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -366,6 +373,11 @@ export default function PlayerAutocomplete({
                 {" / "}
                 <TeamBadge team={player.latest_team} />
               </p>
+              <div className="mt-2">
+                <ByeWeekBadge
+                  byeWeek={player.bye_week}
+                />
+              </div>
             </div>
           </button>
         ))}

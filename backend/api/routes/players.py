@@ -17,6 +17,9 @@ from models.player import Player
 from models.team import Team
 from schemas.analytics import PlayerComparisonResponse, PlayerSeasonSummary
 from schemas.player import PaginatedPlayersResponse, PlayerResponse
+from services.bye_weeks import (
+    build_team_bye_weeks,
+)
 
 
 router = APIRouter(
@@ -66,6 +69,10 @@ def list_players(
 ) -> PaginatedPlayersResponse:
     """Return a paginated and filterable list of NFL players."""
     filters = []
+    selected_season = normalize_route_season(
+        season,
+        fallback=2025,
+    )
 
     if search:
         search_pattern = f"%{search.strip()}%"
@@ -88,20 +95,25 @@ def list_players(
     if status:
         filters.append(Player.status.ilike(status.strip()))
 
-    if season is not None:
+    if selected_season is not None:
         filters.append(
             or_(
                 Player.rookie_season.is_(None),
-                Player.rookie_season <= season,
+                Player.rookie_season <= selected_season,
             )
         )
 
         filters.append(
             or_(
                 Player.last_season.is_(None),
-                Player.last_season >= season,
+                Player.last_season >= selected_season,
             )
         )
+
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=selected_season,
+    )
 
     team_defenses = (
         build_team_defense_search_results(
@@ -110,6 +122,7 @@ def list_players(
             team=team,
             position=position,
             status=status,
+            bye_weeks=bye_weeks,
         )
         if include_team_defenses
         else []
@@ -138,6 +151,7 @@ def list_players(
         player_results = list(
             database.scalars(players_statement).all()
         )
+        attach_player_bye_weeks(player_results, bye_weeks)
         combined_players = [
             *team_defenses,
             *player_results,
@@ -148,6 +162,7 @@ def list_players(
                 players_statement.offset(offset).limit(page_size)
             ).all()
         )
+        attach_player_bye_weeks(player_results, bye_weeks)
         combined_players = player_results
 
     return PaginatedPlayersResponse(
@@ -166,6 +181,7 @@ def build_team_defense_search_results(
     team: str | None,
     position: str | None,
     status: str | None,
+    bye_weeks: dict[str, int],
 ) -> list[PlayerResponse]:
     """Build fantasy team-defense rows shaped like player search results."""
     normalized_position = (
@@ -217,7 +233,12 @@ def build_team_defense_search_results(
             continue
 
         results.append(
-            team_to_defense_response(nfl_team)
+            team_to_defense_response(
+                nfl_team,
+                bye_week=bye_weeks.get(
+                    nfl_team.team_abbr,
+                ),
+            )
         )
 
     return results
@@ -253,6 +274,7 @@ def team_matches_search(
 
 def team_to_defense_response(
     nfl_team: Team,
+    bye_week: int | None = None,
 ) -> PlayerResponse:
     """Convert an NFL team to a synthetic fantasy defense result."""
     return PlayerResponse(
@@ -279,6 +301,7 @@ def team_to_defense_response(
         rookie_season=None,
         last_season=None,
         latest_team=nfl_team.team_abbr,
+        bye_week=bye_week,
         status="ACT",
         years_of_experience=None,
         draft_year=None,
@@ -286,6 +309,17 @@ def team_to_defense_response(
         draft_pick=None,
         draft_team=None,
     )
+
+
+def attach_player_bye_weeks(
+    players: list[Player],
+    bye_weeks: dict[str, int],
+) -> None:
+    """Attach transient bye-week values for response serialization."""
+    for player in players:
+        player.bye_week = bye_weeks.get(
+            player.latest_team or "",
+        )
 
 
 def normalize_search_text(value: str) -> str:
@@ -364,8 +398,13 @@ def compare_players(
 def get_player(
     gsis_id: str,
     database: DatabaseSession,
+    season: int = Query(default=2025, ge=1999, le=2100),
 ) -> Player | PlayerResponse:
     """Return one NFL player or synthetic fantasy team defense."""
+    selected_season = normalize_route_season(
+        season,
+        fallback=2025,
+    )
     team_defense_abbr = parse_team_defense_id(gsis_id)
 
     if team_defense_abbr:
@@ -377,7 +416,16 @@ def get_player(
                 detail="Team defense not found.",
             )
 
-        return team_to_defense_response(nfl_team)
+        bye_weeks = build_team_bye_weeks(
+            database=database,
+            season=selected_season,
+        )
+        return team_to_defense_response(
+            nfl_team,
+            bye_week=bye_weeks.get(
+                nfl_team.team_abbr,
+            ),
+        )
 
     player = database.get(Player, gsis_id)
 
@@ -387,7 +435,24 @@ def get_player(
             detail="Player not found.",
         )
 
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=selected_season,
+    )
+    player.bye_week = bye_weeks.get(
+        player.latest_team or "",
+    )
+
     return player
+
+
+def normalize_route_season(
+    value,
+    *,
+    fallback: int,
+) -> int:
+    """Handle normal HTTP values and direct test calls with Query defaults."""
+    return value if isinstance(value, int) else fallback
 
 
 def parse_team_defense_id(gsis_id: str) -> str | None:

@@ -20,6 +20,7 @@ from api.routes.fantasy_team import (
     get_fantasy_team,
     get_fantasy_team_roster,
     replace_fantasy_team_roster,
+    update_fantasy_league,
     update_fantasy_roster_player,
 )
 from app.database import Base
@@ -30,6 +31,7 @@ from models.player import Player
 from models.team import Team
 from schemas.fantasy_team import (
     FantasyLeagueCreate,
+    FantasyLeagueUpdate,
     FantasyRosterPlayerCreate,
     FantasyRosterPlayerUpdate,
     FantasyTeamCreate,
@@ -127,6 +129,38 @@ class FantasyTeamApiTests(unittest.TestCase):
         self.assertEqual(league.scoring_format, "ppr")
         self.assertIsNotNone(fantasy_team)
         self.assertTrue(fantasy_team.is_user_team)
+
+    def test_league_draft_rounds_fill_starters_and_bench(self):
+        league = create_fantasy_league(
+            payload=FantasyLeagueCreate(
+                name="Short Draft League",
+                season=2026,
+                scoring_format="ppr",
+                team_count=12,
+                draft_rounds=3,
+                superflex_slots=1,
+            ),
+            database=self.database,
+        )
+
+        self.assertEqual(
+            league.draft_rounds,
+            17,
+        )
+
+        updated_league = update_fantasy_league(
+            league_id=league.id,
+            payload=FantasyLeagueUpdate(
+                draft_rounds=5,
+                bench_slots=4,
+            ),
+            database=self.database,
+        )
+
+        self.assertEqual(
+            updated_league.draft_rounds,
+            14,
+        )
 
     def test_add_valid_qb_to_qb_slot_and_rb_to_flex(self):
         _, team_id = self.create_league_and_team()
@@ -469,7 +503,7 @@ class FantasyTeamApiTests(unittest.TestCase):
         self.assertEqual(detail.total_players, 2)
         self.assertEqual(detail.starter_count, 1)
         self.assertEqual(detail.bench_count, 1)
-        self.assertEqual(detail.open_starter_slots, 7)
+        self.assertEqual(detail.open_starter_slots, 8)
         self.assertEqual(detail.position_counts["QB"], 1)
         self.assertEqual(detail.position_counts["RB"], 1)
 

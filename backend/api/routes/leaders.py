@@ -30,6 +30,9 @@ from schemas.analytics import (
     RushingLeaderboardEntry,
     WeeklyLeaderboardEntry,
 )
+from services.bye_weeks import (
+    build_team_bye_weeks,
+)
 
 
 router = APIRouter(
@@ -122,6 +125,10 @@ def get_fantasy_leaders(
     ).limit(limit)
 
     rows = database.execute(statement).all()
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=season,
+    )
 
     return [
         FantasyLeaderboardEntry(
@@ -131,6 +138,7 @@ def get_fantasy_leaders(
             headshot=row.headshot,
             position=row.position,
             team=row.team,
+            bye_week=bye_weeks.get(row.team or ""),
             games_played=int_value(row.games_played),
             total_fantasy_points=rounded(row.total_fantasy_points),
             fantasy_points_per_game=fantasy_points_per_game(
@@ -187,6 +195,10 @@ def get_passing_leaders(
     ).limit(limit)
 
     rows = database.execute(statement).all()
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=season,
+    )
 
     return [
         PassingLeaderboardEntry(
@@ -196,6 +208,7 @@ def get_passing_leaders(
             headshot=row.headshot,
             position=row.position,
             team=row.team,
+            bye_week=bye_weeks.get(row.team or ""),
             games_played=int_value(row.games_played),
             attempts=int_value(row.attempts),
             completions=int_value(row.completions),
@@ -253,6 +266,10 @@ def get_rushing_leaders(
     ).limit(limit)
 
     rows = database.execute(statement).all()
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=season,
+    )
 
     return [
         RushingLeaderboardEntry(
@@ -262,6 +279,7 @@ def get_rushing_leaders(
             headshot=row.headshot,
             position=row.position,
             team=row.team,
+            bye_week=bye_weeks.get(row.team or ""),
             games_played=int_value(row.games_played),
             carries=int_value(row.carries),
             rushing_yards=rounded(row.rushing_yards),
@@ -320,6 +338,10 @@ def get_receiving_leaders(
     ).limit(limit)
 
     rows = database.execute(statement).all()
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=season,
+    )
 
     return [
         ReceivingLeaderboardEntry(
@@ -329,6 +351,7 @@ def get_receiving_leaders(
             headshot=row.headshot,
             position=row.position,
             team=row.team,
+            bye_week=bye_weeks.get(row.team or ""),
             games_played=int_value(row.games_played),
             targets=int_value(row.targets),
             receptions=int_value(row.receptions),
@@ -414,6 +437,10 @@ def get_weekly_leaders(
     )
 
     rows = database.execute(statement).all()
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=season,
+    )
 
     return [
         WeeklyLeaderboardEntry(
@@ -423,6 +450,7 @@ def get_weekly_leaders(
             headshot=row.headshot,
             position=row.position,
             team=row.team,
+            bye_week=bye_weeks.get(row.team or ""),
             opponent_team=row.opponent_team,
             season=row.season,
             week=row.week,

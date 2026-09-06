@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Sequence
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
@@ -15,6 +15,9 @@ from models.fantasy_roster_player import FantasyRosterPlayer
 from models.fantasy_team import FantasyTeam
 from models.player import Player
 from models.team import Team
+from api.routes.analytics_helpers import (
+    ScoringFormat,
+)
 from schemas.fantasy_team import (
     FantasyLeagueCreate,
     FantasyLeagueResponse,
@@ -26,6 +29,12 @@ from schemas.fantasy_team import (
     FantasyTeamDetailResponse,
     FantasyTeamResponse,
     FantasyTeamUpdate,
+)
+from services.analytics_engine import (
+    AnalyticsService,
+)
+from services.bye_weeks import (
+    build_team_bye_weeks,
 )
 
 
@@ -45,6 +54,7 @@ STARTER_SLOTS = (
     "TE-1",
     "FLEX-1",
     "DST-1",
+    "K-1",
 )
 
 BENCH_SLOTS = tuple(
@@ -70,15 +80,10 @@ def create_fantasy_league(
 ) -> FantasyLeague:
     """Create a manually managed fantasy league."""
     league = FantasyLeague(
-        name=payload.name,
-        season=payload.season,
-        provider=payload.provider,
-        external_league_id=payload.external_league_id,
-        scoring_format=payload.scoring_format,
-        team_count=payload.team_count,
-        status=payload.status,
+        **payload.model_dump()
     )
 
+    normalize_league_settings(league)
     database.add(league)
     commit_or_400(
         database,
@@ -116,6 +121,40 @@ def get_fantasy_league(
     return require_league(database, league_id)
 
 
+@router.get(
+    "/leagues/{league_id}/analytics",
+)
+def get_fantasy_league_analytics(
+    league_id: int,
+    database: DatabaseSession,
+    season: int | None = Query(
+        default=None,
+        ge=1999,
+        le=2100,
+    ),
+    season_type: str | None = Query(default="REG"),
+    scoring_format: ScoringFormat | None = Query(default=None),
+) -> dict[str, Any]:
+    """Return read-only league analytics from the Analytics Engine."""
+    require_league(database, league_id)
+
+    try:
+        # AnalyticsService owns league power rankings and team analytics.
+        return AnalyticsService(
+            database,
+        ).get_league_metrics(
+            league_id=league_id,
+            season=season,
+            season_type=season_type,
+            scoring_format=scoring_format,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from exc
+
+
 @router.patch(
     "/leagues/{league_id}",
     response_model=FantasyLeagueResponse,
@@ -127,12 +166,14 @@ def update_fantasy_league(
 ) -> FantasyLeague:
     """Update allowed fantasy league fields."""
     league = require_league(database, league_id)
+    reject_native_direct_mutation(league)
 
     for field_name, value in payload.model_dump(
         exclude_unset=True,
     ).items():
         setattr(league, field_name, value)
 
+    normalize_league_settings(league)
     commit_or_400(
         database,
         "A fantasy league with those provider details already exists.",
@@ -152,6 +193,7 @@ def delete_fantasy_league(
 ) -> Response:
     """Delete one league and its teams and roster players."""
     league = require_league(database, league_id)
+    reject_native_direct_mutation(league)
     team_ids = list(
         database.scalars(
             select(FantasyTeam.id).where(
@@ -189,12 +231,17 @@ def create_fantasy_team(
     database: DatabaseSession,
 ) -> FantasyTeam:
     """Create a fantasy team."""
-    require_league(database, payload.league_id)
+    league = require_league(database, payload.league_id)
+    reject_native_direct_mutation(league)
 
     team = FantasyTeam(
         league_id=payload.league_id,
         name=payload.name,
+        draft_position=payload.draft_position,
         owner_name=payload.owner_name,
+        favorite_nfl_team=normalize_optional_team(
+            payload.favorite_nfl_team
+        ),
         external_team_id=payload.external_team_id,
         is_user_team=payload.is_user_team,
     )
@@ -261,6 +308,53 @@ def get_fantasy_team(
     )
 
 
+@router.get(
+    "/teams/{team_id}/analytics",
+)
+def get_fantasy_team_analytics(
+    team_id: int,
+    database: DatabaseSession,
+    season: int | None = Query(
+        default=None,
+        ge=1999,
+        le=2100,
+    ),
+    season_type: str | None = Query(default="REG"),
+    scoring_format: ScoringFormat | None = Query(default=None),
+) -> dict[str, Any]:
+    """Return read-only team analytics from the Analytics Engine."""
+    team = require_team(database, team_id)
+    league = require_league(database, team.league_id)
+
+    selected_season = (
+        season
+        if season is not None
+        else league.season
+    )
+    selected_scoring_format = (
+        scoring_format
+        if scoring_format is not None
+        else league.scoring_format
+    )
+
+    try:
+        # AnalyticsService owns starter/bench points, roster balance,
+        # position strengths, position needs, and player analytics.
+        return AnalyticsService(
+            database,
+        ).get_team_metrics(
+            team_id=team_id,
+            season=selected_season,
+            season_type=season_type,
+            scoring_format=selected_scoring_format,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from exc
+
+
 @router.patch(
     "/teams/{team_id}",
     response_model=FantasyTeamResponse,
@@ -272,6 +366,7 @@ def update_fantasy_team(
 ) -> FantasyTeam:
     """Update allowed fantasy team fields."""
     team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
 
     update_values = payload.model_dump(
         exclude_unset=True,
@@ -284,6 +379,8 @@ def update_fantasy_team(
         )
 
     for field_name, value in update_values.items():
+        if field_name == "favorite_nfl_team":
+            value = normalize_optional_team(value)
         setattr(team, field_name, value)
 
     commit_or_400(
@@ -305,6 +402,7 @@ def delete_fantasy_team(
 ) -> Response:
     """Delete one fantasy team and its roster players."""
     team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
 
     database.execute(
         delete(FantasyRosterPlayer).where(
@@ -329,6 +427,7 @@ def add_fantasy_roster_player(
 ) -> FantasyRosterPlayerResponse:
     """Add one player to a fantasy team's roster."""
     team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
     player = validate_roster_payload(
         database=database,
         fantasy_team_id=team.id,
@@ -338,6 +437,7 @@ def add_fantasy_roster_player(
     )
 
     roster_player = FantasyRosterPlayer(
+        league_id=team.league_id,
         fantasy_team_id=team.id,
         player_id=player.gsis_id,
         roster_slot=payload.roster_slot.strip().upper(),
@@ -384,7 +484,8 @@ def update_fantasy_roster_player(
     database: DatabaseSession,
 ) -> FantasyRosterPlayerResponse:
     """Update one roster player's slot and starter flag."""
-    require_team(database, team_id)
+    team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
     roster_player = require_roster_player(
         database=database,
         team_id=team_id,
@@ -436,7 +537,8 @@ def delete_fantasy_roster_player(
     database: DatabaseSession,
 ) -> Response:
     """Remove one roster player."""
-    require_team(database, team_id)
+    team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
     roster_player = require_roster_player(
         database=database,
         team_id=team_id,
@@ -460,6 +562,7 @@ def replace_fantasy_team_roster(
 ) -> list[FantasyRosterPlayerResponse]:
     """Atomically replace a team's complete roster."""
     team = require_team(database, team_id)
+    reject_native_team_mutation(database, team)
     validated_players = validate_full_roster_payload(
         database=database,
         fantasy_team_id=team.id,
@@ -479,6 +582,7 @@ def replace_fantasy_team_roster(
         for item in payload:
             normalized_roster_slot = item.roster_slot.strip().upper()
             roster_player = FantasyRosterPlayer(
+                league_id=team.league_id,
                 fantasy_team_id=team.id,
                 player_id=normalize_player_id(item.player_id),
                 roster_slot=normalized_roster_slot,
@@ -538,6 +642,74 @@ def require_league(
     return league
 
 
+def reject_native_direct_mutation(league: FantasyLeague) -> None:
+    """Keep unauthenticated legacy CRUD read-only for native leagues."""
+    if league.provider == "fantasy_iq":
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Native league changes require the authenticated league API."
+            ),
+        )
+
+
+def reject_native_team_mutation(
+    database: Session,
+    team: FantasyTeam,
+) -> None:
+    reject_native_direct_mutation(
+        require_league(database, team.league_id)
+    )
+
+
+def normalize_league_settings(
+    league: FantasyLeague,
+) -> None:
+    """Normalize dependent league settings shared by legacy and new UI flows."""
+    if league.use_faab and league.faab_budget is None:
+        league.faab_budget = 100
+
+    if not league.use_faab:
+        league.faab_budget = None
+
+    if (
+        league.playoff_team_count is not None
+        and league.team_count is not None
+        and league.playoff_team_count > league.team_count
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="playoff_team_count cannot exceed team_count.",
+        )
+
+    league.draft_rounds = max(
+        int(league.draft_rounds),
+        minimum_draft_rounds(league),
+    )
+
+
+def minimum_draft_rounds(
+    league: FantasyLeague,
+) -> int:
+    """Return the minimum rounds needed to fill starters and bench."""
+    starter_slots = (
+        int(league.qb_slots)
+        + int(league.rb_slots)
+        + int(league.wr_slots)
+        + int(league.te_slots)
+        + int(league.flex_slots)
+        + int(league.superflex_slots)
+        + int(league.dst_slots)
+        + 1
+    )
+
+    return min(
+        starter_slots
+        + int(league.bench_slots),
+        40,
+    )
+
+
 def require_team(
     database: Session,
     team_id: int,
@@ -591,6 +763,19 @@ def normalize_player_id(player_id: str) -> str:
         return stripped_player_id.upper()
 
     return stripped_player_id
+
+
+def normalize_optional_team(
+    team: str | None,
+) -> str | None:
+    """Normalize an optional NFL team abbreviation."""
+
+    if team is None:
+        return None
+
+    normalized = team.strip().upper()
+
+    return normalized or None
 
 
 def is_team_defense_id(player_id: str) -> bool:
@@ -899,6 +1084,7 @@ def normalize_position(
         "RB",
         "WR",
         "TE",
+        "K",
     }:
         return normalized_position
 
@@ -941,14 +1127,27 @@ def list_team_roster(
         )
     )
 
+    rows = list(
+        database.execute(
+            statement,
+        ).all()
+    )
+    team = require_team(database, team_id)
+    league = require_league(database, team.league_id)
+    bye_weeks = build_team_bye_weeks(
+        database=database,
+        season=league.season,
+    )
+
     return [
         build_roster_player_response(
             roster_player,
             player,
+            bye_week=bye_weeks.get(
+                player.latest_team or "",
+            ),
         )
-        for roster_player, player in database.execute(
-            statement,
-        ).all()
+        for roster_player, player in rows
     ]
 
 
@@ -968,6 +1167,7 @@ def sorted_roster(
 def build_roster_player_response(
     roster_player: FantasyRosterPlayer,
     player: Player,
+    bye_week: int | None = None,
 ) -> FantasyRosterPlayerResponse:
     """Build a roster response with player display fields."""
     return FantasyRosterPlayerResponse(
@@ -983,6 +1183,7 @@ def build_roster_player_response(
         position=player.position,
         latest_team=player.latest_team,
         headshot=player.headshot,
+        bye_week=bye_week,
     )
 
 
@@ -1013,6 +1214,7 @@ def build_team_detail_response(
             "WR",
             "TE",
             "DST",
+            "K",
             "OTHER",
         )
     }

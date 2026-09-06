@@ -23,6 +23,11 @@ class FantasyRosterPlayer(Base):
 
     __table_args__ = (
         UniqueConstraint(
+            "league_id",
+            "player_id",
+            name="uq_fantasy_roster_league_player",
+        ),
+        UniqueConstraint(
             "fantasy_team_id",
             "player_id",
             name="uq_fantasy_roster_team_player",
@@ -87,4 +92,14 @@ class FantasyRosterPlayer(Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+    league_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "fantasy_leagues.id",
+            ondelete="CASCADE",
+        ),
+        nullable=True,
+        index=True,
     )

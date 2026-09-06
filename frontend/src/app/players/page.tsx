@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import PlayerAvatar from "@/components/player-avatar";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import { EmptyState, ErrorState, PageHeader } from "@/components/platform-ui";
 import { TeamBadge } from "@/components/team-identity";
 import type {
@@ -483,6 +484,11 @@ export default function PlayersPage() {
                   ? ` / #${player.jersey_number}`
                   : ""}
               </p>
+              <div className="mt-2">
+                <ByeWeekBadge
+                  byeWeek={player.bye_week}
+                />
+              </div>
 
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">
                 {player.college_name ??

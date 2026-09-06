@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import PlayerAvatar from "@/components/player-avatar";
+import { ByeWeekBadge } from "@/components/bye-week-badge";
 import { PageHeader } from "@/components/platform-ui";
 import {
   createFantasyLeague,
@@ -60,6 +61,7 @@ const STARTER_SLOTS = [
   "TE-1",
   "FLEX-1",
   "DST-1",
+  "K-1",
 ] as const;
 
 const BENCH_SLOTS = [
@@ -83,6 +85,7 @@ const POSITION_COUNT_LABELS = [
   "WR",
   "TE",
   "DST",
+  "K",
 ] as const;
 
 const POSITION_LIMITS: Record<
@@ -94,6 +97,7 @@ const POSITION_LIMITS: Record<
   WR: 5,
   TE: 2,
   DST: 1,
+  K: 1,
 };
 
 type RosterSlot = (typeof ROSTER_SLOTS)[number];
@@ -106,6 +110,7 @@ type RosterPlayer = {
   position: string | null;
   latest_team: string | null;
   headshot?: string | null;
+  bye_week?: number | null;
   roster_slot: RosterSlot;
   is_starter: boolean;
 };
@@ -136,6 +141,45 @@ const DEFAULT_MANUAL_LEAGUE = {
   external_league_id: null,
   scoring_format: "ppr" as const,
   team_count: 1,
+  reception_points: 1,
+  passing_yards_per_point: 25,
+  passing_td_points: 4,
+  interception_points: -2,
+  rushing_yards_per_point: 10,
+  rushing_td_points: 6,
+  receiving_yards_per_point: 10,
+  receiving_td_points: 6,
+  qb_slots: 1,
+  rb_slots: 2,
+  wr_slots: 2,
+  te_slots: 1,
+  flex_slots: 1,
+  superflex_slots: 0,
+  dst_slots: 1,
+  bench_slots: 7,
+  ir_slots: 0,
+  draft_type: "snake" as const,
+  draft_rounds: 15,
+  draft_status: "unscheduled" as const,
+  draft_scheduled_at: null,
+  draft_pick_seconds: 90,
+  draft_order_type: "draft_position" as const,
+  draft_order_locked: false,
+  draft_autostart: false,
+  draft_room_note: null,
+  use_faab: false,
+  faab_budget: null,
+  waiver_rule: "game_time" as const,
+  waiver_priority_rule: "rolling" as const,
+  waiver_clear_day: "wednesday",
+  waiver_clear_time: "03:00",
+  dropped_player_waiver_days: 2,
+  allow_zero_faab_bids: true,
+  trade_review_hours: 48,
+  trade_deadline_week: 12,
+  playoff_team_count: null,
+  playoff_start_week: null,
+  commissioner_note: null,
   status: "active",
 };
 
@@ -177,6 +221,8 @@ export default function MyTeamPage() {
     useState("");
   const [syncError, setSyncError] =
     useState("");
+  const [selectedWeek, setSelectedWeek] =
+    useState(1);
 
   useEffect(() => {
     if (initializationStartedRef.current) {
@@ -275,13 +321,19 @@ export default function MyTeamPage() {
             teamId,
             buildRosterSavePayload(roster),
           );
+          const detail = await fetchFantasyTeam(
+            teamId,
+          );
+          const nextRoster =
+            mapBackendRoster(detail);
 
           if (
             requestId ===
             rosterSaveRequestIdRef.current
           ) {
             lastSavedRosterSignatureRef.current =
-              rosterSignature;
+              getRosterSignature(nextRoster);
+            setRoster(nextRoster);
             setSaveStatus("saved");
           }
         } catch (error) {
@@ -392,6 +444,14 @@ export default function MyTeamPage() {
     () => buildTeamSnapshot(roster),
     [roster],
   );
+  const byeWarning = useMemo(
+    () =>
+      buildStarterByeWarning(
+        roster,
+        selectedWeek,
+      ),
+    [roster, selectedWeek],
+  );
 
   const rosteredPlayerIds = useMemo(
     () =>
@@ -458,6 +518,7 @@ export default function MyTeamPage() {
         position: player.position,
         latest_team: player.latest_team,
         headshot: player.headshot,
+        bye_week: player.bye_week ?? null,
         roster_slot: openSlot,
         is_starter: isStarterSlot(openSlot),
       },
@@ -586,12 +647,14 @@ export default function MyTeamPage() {
         <TeamSnapshot
           settings={settings}
           snapshot={snapshot}
+          selectedWeek={selectedWeek}
           isLoaded={isLoaded}
           saveStatus={saveStatus}
           onTeamNameChange={updateTeamName}
           onScoringFormatChange={
             updateScoringFormat
           }
+          onSelectedWeekChange={setSelectedWeek}
         />
 
         <PlayerSearchCard
@@ -624,6 +687,17 @@ export default function MyTeamPage() {
         </div>
       )}
 
+      {byeWarning && (
+        <div className="mt-5 flex items-start gap-3 border border-amber-200 bg-amber-50 px-5 py-4 font-semibold text-amber-800">
+          <AlertCircle
+            size={18}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          <p>{byeWarning}</p>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <SaveStatusMessage
           status={saveStatus}
@@ -649,6 +723,7 @@ export default function MyTeamPage() {
         title="Starting Lineup"
         slots={STARTER_SLOTS}
         roster={roster}
+        selectedWeek={selectedWeek}
         onMovePlayer={movePlayer}
         onRemovePlayer={removePlayer}
       />
@@ -657,6 +732,7 @@ export default function MyTeamPage() {
         title="Bench"
         slots={BENCH_SLOTS}
         roster={roster}
+        selectedWeek={selectedWeek}
         onMovePlayer={movePlayer}
         onRemovePlayer={removePlayer}
       />
@@ -667,19 +743,23 @@ export default function MyTeamPage() {
 function TeamSnapshot({
   settings,
   snapshot,
+  selectedWeek,
   isLoaded,
   saveStatus,
   onTeamNameChange,
   onScoringFormatChange,
+  onSelectedWeekChange,
 }: {
   settings: TeamSettings;
   snapshot: TeamSnapshotSummary;
+  selectedWeek: number;
   isLoaded: boolean;
   saveStatus: SaveStatus;
   onTeamNameChange: (teamName: string) => void;
   onScoringFormatChange: (
     scoringFormat: ScoringFormat,
   ) => void;
+  onSelectedWeekChange: (week: number) => void;
 }) {
   return (
     <div className="rounded-lg bg-neutral-900 p-5 text-white shadow-sm">
@@ -698,9 +778,37 @@ function TeamSnapshot({
             )}
           </p>
         </div>
+
+        <div>
+          <label className="mb-2 block text-sm font-black text-neutral-200">
+            Week
+          </label>
+          <select
+            value={selectedWeek}
+            disabled={!isLoaded}
+            onChange={(event) =>
+              onSelectedWeekChange(
+                Number(event.target.value),
+              )
+            }
+            className="field-control border-white/10 bg-white/95 px-4 py-3 font-semibold text-neutral-950"
+          >
+            {Array.from(
+              { length: 18 },
+              (_, index) => index + 1,
+            ).map((week) => (
+              <option
+                key={week}
+                value={week}
+              >
+                Week {week}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className="mt-5 grid gap-4 md:grid-cols-3">
         <div>
           <label className="mb-2 block text-sm font-black text-neutral-200">
             Team name
@@ -1170,12 +1278,14 @@ function LineupSection({
   title,
   slots,
   roster,
+  selectedWeek,
   onMovePlayer,
   onRemovePlayer,
 }: {
   title: string;
   slots: readonly RosterSlot[];
   roster: RosterPlayer[];
+  selectedWeek: number;
   onMovePlayer: (
     playerId: string,
     destinationSlot: RosterSlot,
@@ -1210,6 +1320,7 @@ function LineupSection({
               slot={slot}
               player={assignedPlayer}
               roster={roster}
+              selectedWeek={selectedWeek}
               onMovePlayer={onMovePlayer}
               onRemovePlayer={onRemovePlayer}
             />
@@ -1224,12 +1335,14 @@ function RosterSlotCard({
   slot,
   player,
   roster,
+  selectedWeek,
   onMovePlayer,
   onRemovePlayer,
 }: {
   slot: RosterSlot;
   player: RosterPlayer | null;
   roster: RosterPlayer[];
+  selectedWeek: number;
   onMovePlayer: (
     playerId: string,
     destinationSlot: RosterSlot,
@@ -1262,7 +1375,6 @@ function RosterSlotCard({
 
   const eligibleSlots =
     getEligibleDestinationSlots(player);
-
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
@@ -1304,6 +1416,13 @@ function RosterSlotCard({
             {" / "}
             {player.latest_team ?? "Free Agent"}
           </p>
+          <div className="mt-2">
+            <ByeWeekBadge
+              byeWeek={player.bye_week}
+              selectedWeek={selectedWeek}
+              showUnavailable
+            />
+          </div>
         </div>
       </div>
 
@@ -1371,6 +1490,7 @@ function buildTeamSnapshot(
     WR: 0,
     TE: 0,
     DST: 0,
+    K: 0,
   };
 
   for (const player of roster) {
@@ -1396,6 +1516,27 @@ function buildTeamSnapshot(
     ),
     positionCounts,
   };
+}
+
+function buildStarterByeWarning(
+  roster: RosterPlayer[],
+  selectedWeek: number,
+) {
+  const startersOnBye = roster.filter(
+    (player) =>
+      player.is_starter &&
+      player.bye_week === selectedWeek,
+  );
+
+  if (startersOnBye.length === 0) {
+    return "";
+  }
+
+  if (startersOnBye.length === 1) {
+    return `${startersOnBye[0].display_name} is on bye in Week ${selectedWeek}.`;
+  }
+
+  return `${startersOnBye.length} starters share Week ${selectedWeek} bye.`;
 }
 
 function getSearchResultAddBlockReason(
@@ -1525,6 +1666,10 @@ function getPreferredStarterSlots(
     return ["DST-1"];
   }
 
+  if (normalizedPosition === "K") {
+    return ["K-1"];
+  }
+
   return [];
 }
 
@@ -1571,6 +1716,10 @@ function isPlayerEligibleForSlot(
     return normalizedPosition === "DST";
   }
 
+  if (slotLabel === "K") {
+    return normalizedPosition === "K";
+  }
+
   return normalizedPosition === slotLabel;
 }
 
@@ -1586,6 +1735,10 @@ function normalizePosition(
     normalizedPosition === "DST"
   ) {
     return "DST";
+  }
+
+  if (normalizedPosition === "K") {
+    return "K";
   }
 
   return normalizedPosition;
@@ -1629,11 +1782,14 @@ function isBenchSlot(slot: RosterSlot) {
 }
 
 function initializeBackendTeam() {
-  backendTeamInitializationPromise ??=
-    initializeBackendTeamInternal().catch(
-      (error: unknown) => {
+  if (backendTeamInitializationPromise) {
+    return backendTeamInitializationPromise;
+  }
+
+  backendTeamInitializationPromise =
+    initializeBackendTeamInternal().finally(
+      () => {
         backendTeamInitializationPromise = null;
-        throw error;
       },
     );
 
@@ -1891,6 +2047,7 @@ function mapBackendRoster(
         position: player.position,
         latest_team: player.latest_team,
         headshot: player.headshot,
+        bye_week: player.bye_week,
         roster_slot: player.roster_slot,
         is_starter: player.is_starter,
       })),
@@ -2023,6 +2180,10 @@ function parseRoster(
       usedSlots.add(item.roster_slot);
       validatedRoster.push({
         ...item,
+        bye_week:
+          typeof item.bye_week === "number"
+            ? item.bye_week
+            : null,
         is_starter: isStarterSlot(
           item.roster_slot,
         ),
@@ -2096,6 +2257,9 @@ function isStoredRosterPlayer(
     (typeof player.headshot === "string" ||
       player.headshot === null ||
       typeof player.headshot === "undefined") &&
+    (typeof player.bye_week === "number" ||
+      player.bye_week === null ||
+      typeof player.bye_week === "undefined") &&
     typeof player.roster_slot === "string" &&
     isRosterSlot(player.roster_slot)
   );

@@ -31,6 +31,7 @@ class PlayerResponse(BaseModel):
     rookie_season: int | None = None
     last_season: int | None = None
     latest_team: str | None = None
+    bye_week: int | None = None
     status: str | None = None
     years_of_experience: int | None = None
 

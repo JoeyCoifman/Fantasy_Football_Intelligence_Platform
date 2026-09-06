@@ -4,17 +4,30 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.routes.analytics_helpers import (
     ScoringFormat,
     build_player_season_summary,
-    scoring_column,
-    season_filters,
 )
+from models.fantasy_roster_player import FantasyRosterPlayer
+from models.fantasy_team import FantasyTeam
 from models.player import Player
-from models.weekly_fantasy_stat import WeeklyFantasyStat
+from services.analytics_engine import (
+    build_player_value_metrics,
+    build_replacement_levels as analytics_build_replacement_levels,
+    calculate_elite_player_premium as analytics_calculate_elite_player_premium,
+    calculate_reliability_multiplier as analytics_calculate_reliability_multiplier,
+    calculate_replacement_average as analytics_calculate_replacement_average,
+    calculate_workload_bonus as analytics_calculate_workload_bonus,
+)
+from services.analytics_engine.league_config import (
+    get_league_analytics_config,
+)
+from services.analytics_engine.player_metrics import (
+    normalize_position,
+)
 
 
 SUPPORTED_POSITIONS = (
@@ -24,15 +37,9 @@ SUPPORTED_POSITIONS = (
     "TE",
 )
 
-REPLACEMENT_RANKS: dict[str, int] = {
-    "QB": 12,
-    "RB": 30,
-    "WR": 36,
-    "TE": 12,
-}
-
 REPLACEMENT_WINDOW_RADIUS = 2
-MINIMUM_VALUE_OVER_REPLACEMENT = -5.0
+DEPTH_IMPACT_WEIGHT = 0.15
+POSITION_NEED_WEIGHT = 1.5
 
 
 def build_replacement_levels(
@@ -43,111 +50,27 @@ def build_replacement_levels(
     scoring_format: ScoringFormat,
 ) -> dict[str, float]:
     """
-    Calculate replacement-level fantasy points per game by position.
+    Return trade-compatible replacement levels from the Analytics Engine.
 
-    Replacement level is calculated from the average fantasy points
-    per game of players near each position's expected replacement rank.
+    Deprecated compatibility wrapper: AnalyticsService/Analytics Engine now
+    owns replacement-level calculations.
     """
-    points_column = scoring_column(scoring_format)
-
-    filters = season_filters(
+    replacement_levels = analytics_build_replacement_levels(
+        database=database,
         season=season,
         season_type=season_type,
+        scoring_format=scoring_format,
     )
 
-    filters.append(
-        WeeklyFantasyStat.position.in_(
-            SUPPORTED_POSITIONS,
-        )
-    )
-
-    statement = (
-        select(
-            WeeklyFantasyStat.player_id.label(
-                "player_id",
-            ),
-            WeeklyFantasyStat.position.label(
-                "position",
-            ),
-            func.count(
-                func.distinct(
-                    WeeklyFantasyStat.game_id,
-                )
-            ).label("games_played"),
-            func.coalesce(
-                func.sum(points_column),
-                0,
-            ).label("total_fantasy_points"),
-        )
-        .where(*filters)
-        .group_by(
-            WeeklyFantasyStat.player_id,
-            WeeklyFantasyStat.position,
-        )
-    )
-
-    rows = database.execute(
-        statement,
-    ).all()
-
-    position_values: dict[
-        str,
-        list[float],
-    ] = {
-        position: []
-        for position in SUPPORTED_POSITIONS
-    }
-
-    for row in rows:
-        position = (
-            row.position or ""
-        ).upper()
-
-        games_played = int(
-            row.games_played or 0,
-        )
-
-        if (
-            position not in position_values
-            or games_played == 0
-        ):
-            continue
-
-        total_points = float(
-            row.total_fantasy_points or 0,
-        )
-
-        points_per_game = (
-            total_points / games_played
-        )
-
-        position_values[position].append(
-            points_per_game,
-        )
-
-    replacement_levels: dict[
-        str,
-        float,
-    ] = {}
-
-    for position in SUPPORTED_POSITIONS:
-        ranked_values = sorted(
-            position_values[position],
-            reverse=True,
-        )
-
-        replacement_rank = (
-            REPLACEMENT_RANKS[position]
-        )
-
-        replacement_levels[position] = (
-            calculate_replacement_average(
-                ranked_values=ranked_values,
-                replacement_rank=replacement_rank,
+    return {
+        position: float(
+            replacement_levels.get(
+                position,
+                0.0,
             )
         )
-
-    return replacement_levels
+        for position in SUPPORTED_POSITIONS
+    }
 
 
 def calculate_replacement_average(
@@ -158,67 +81,26 @@ def calculate_replacement_average(
     """
     Average players around a replacement cutoff.
 
-    The replacement rank is one-based. For example, rank 12 represents
-    the twelfth-highest fantasy points-per-game value.
+    Deprecated compatibility wrapper around the Analytics Engine.
     """
-    if not ranked_values:
-        return 0.0
-
-    cutoff_index = replacement_rank - 1
-
-    start_index = max(
-        0,
-        cutoff_index
-        - REPLACEMENT_WINDOW_RADIUS,
-    )
-
-    end_index = min(
-        len(ranked_values),
-        cutoff_index
-        + REPLACEMENT_WINDOW_RADIUS
-        + 1,
-    )
-
-    replacement_window = ranked_values[
-        start_index:end_index
-    ]
-
-    if not replacement_window:
-        replacement_window = [
-            ranked_values[-1]
-        ]
-
-    replacement_average = (
-        sum(replacement_window)
-        / len(replacement_window)
-    )
-
-    return round(
-        replacement_average,
-        2,
+    return analytics_calculate_replacement_average(
+        ranked_values=ranked_values,
+        replacement_rank=replacement_rank,
+        window_radius=REPLACEMENT_WINDOW_RADIUS,
     )
 
 
 def calculate_reliability_multiplier(
     games_played: int,
 ) -> float:
-    """Reward players with a larger and more reliable sample."""
-    if games_played >= 14:
-        return 1.0
+    """
+    Return the shared reliability multiplier.
 
-    if games_played >= 10:
-        return 0.96
-
-    if games_played >= 6:
-        return 0.90
-
-    if games_played >= 3:
-        return 0.82
-
-    if games_played >= 1:
-        return 0.70
-
-    return 0.40
+    Deprecated compatibility wrapper around the Analytics Engine.
+    """
+    return analytics_calculate_reliability_multiplier(
+        games_played,
+    )
 
 
 def calculate_workload_bonus(
@@ -228,65 +110,30 @@ def calculate_workload_bonus(
     carries: int,
     targets: int,
 ) -> float:
-    """Apply a small bonus for repeatable opportunity volume."""
-    normalized_position = (
-        position or ""
-    ).upper()
+    """
+    Return the shared workload bonus.
 
-    if normalized_position == "QB":
-        return round(
-            min(
-                attempts / 500,
-                1.0,
-            )
-            * 6.0,
-            2,
-        )
-
-    if normalized_position == "RB":
-        opportunities = (
-            carries + targets
-        )
-
-        return round(
-            min(
-                opportunities / 300,
-                1.0,
-            )
-            * 8.0,
-            2,
-        )
-
-    if normalized_position in {
-        "WR",
-        "TE",
-    }:
-        return round(
-            min(
-                targets / 150,
-                1.0,
-            )
-            * 8.0,
-            2,
-        )
-
-    return 0.0
+    Deprecated compatibility wrapper around the Analytics Engine.
+    """
+    return analytics_calculate_workload_bonus(
+        position=position,
+        attempts=attempts,
+        carries=carries,
+        targets=targets,
+    )
 
 
 def calculate_elite_player_premium(
     value_over_replacement: float,
 ) -> float:
-    """Reward players who provide a large advantage over replacement."""
-    if value_over_replacement >= 9:
-        return 12.0
+    """
+    Return the shared elite-player premium.
 
-    if value_over_replacement >= 6:
-        return 7.0
-
-    if value_over_replacement >= 3:
-        return 3.0
-
-    return 0.0
+    Deprecated compatibility wrapper around the Analytics Engine.
+    """
+    return analytics_calculate_elite_player_premium(
+        value_over_replacement,
+    )
 
 
 def calculate_trade_value_from_summary(
@@ -317,66 +164,41 @@ def calculate_trade_value_from_summary(
         )
     )
 
-    raw_value_over_replacement = (
-        base_value
-        - replacement_level
+    # AnalyticsService/Analytics Engine is responsible for shared player
+    # value, reliability, workload, elite-premium, and season-point metrics.
+    metrics = build_player_value_metrics(
+        fantasy_points_per_game=base_value,
+        replacement_level=replacement_level,
+        games_played=int(
+            summary.get("games_played")
+            or 0
+        ),
+        position=position,
+        attempts=int(
+            summary.get("attempts")
+            or 0
+        ),
+        carries=int(
+            summary.get("carries")
+            or 0
+        ),
+        targets=int(
+            summary.get("targets")
+            or 0
+        ),
     )
 
-    value_over_replacement = max(
-        raw_value_over_replacement,
-        MINIMUM_VALUE_OVER_REPLACEMENT,
-    )
-
-    games_played = int(
-        summary.get("games_played")
-        or 0
-    )
-
-    reliability_multiplier = (
-        calculate_reliability_multiplier(
-            games_played,
-        )
-    )
-
-    workload_bonus = (
-        calculate_workload_bonus(
-            position=position,
-            attempts=int(
-                summary.get("attempts")
-                or 0
-            ),
-            carries=int(
-                summary.get("carries")
-                or 0
-            ),
-            targets=int(
-                summary.get("targets")
-                or 0
-            ),
-        )
-    )
-
-    elite_player_premium = (
-        calculate_elite_player_premium(
-            value_over_replacement,
-        )
-    )
-
-    replacement_value_component = (
-        max(
-            value_over_replacement,
-            0.0,
-        )
-        * 8.0
-        * reliability_multiplier
-    )
-
-    trade_value = round(
-        replacement_value_component
-        + workload_bonus
-        + elite_player_premium,
-        2,
-    )
+    trade_value = metrics["player_value"]
+    value_over_replacement = metrics[
+        "value_over_replacement"
+    ]
+    reliability_multiplier = metrics[
+        "reliability_multiplier"
+    ]
+    workload_bonus = metrics["workload_bonus"]
+    elite_player_premium = metrics[
+        "elite_player_premium"
+    ]
 
     explanation = (
         f"{summary['display_name']} averages "
@@ -397,7 +219,7 @@ def calculate_trade_value_from_summary(
             2,
         ),
         "replacement_level": round(
-            replacement_level,
+            metrics["replacement_level"],
             2,
         ),
         "value_over_replacement": round(
@@ -539,6 +361,22 @@ def calculate_fairness_score(
     )
 
 
+def get_trade_balance_label(
+    score: float,
+) -> str:
+    """Return a user-facing balance label for raw value exchange."""
+    if score >= 90:
+        return "Very Balanced"
+
+    if score >= 75:
+        return "Reasonably Balanced"
+
+    if score >= 55:
+        return "Uneven"
+
+    return "Very Uneven"
+
+
 def determine_recommendation(
     value_difference: float,
     larger_total: float,
@@ -579,6 +417,680 @@ def determine_recommendation(
     )
 
 
+def build_roster_adjusted_trade_impact(
+    *,
+    database: Session,
+    fantasy_team_id: int | None,
+    team_a_player_values: list[dict],
+    team_b_player_values: list[dict],
+    raw_value_delta: float,
+    season: int,
+    season_type: str | None,
+    scoring_format: ScoringFormat,
+    replacement_levels: dict[str, float],
+) -> dict:
+    """Estimate how accepting the trade changes the user's roster."""
+    if fantasy_team_id is None:
+        return unavailable_roster_impact(
+            raw_value_delta=raw_value_delta,
+            reason=(
+                "Roster-adjusted analysis needs your saved fantasy team."
+            ),
+        )
+
+    fantasy_team = database.get(
+        FantasyTeam,
+        fantasy_team_id,
+    )
+
+    if fantasy_team is None:
+        return unavailable_roster_impact(
+            raw_value_delta=raw_value_delta,
+            reason=(
+                f"Fantasy team {fantasy_team_id} was not found."
+            ),
+        )
+
+    roster_rows = list(
+        database.execute(
+            select(FantasyRosterPlayer, Player)
+            .join(
+                Player,
+                Player.gsis_id
+                == FantasyRosterPlayer.player_id,
+            )
+            .where(
+                FantasyRosterPlayer.fantasy_team_id
+                == fantasy_team_id,
+            )
+        ).all()
+    )
+
+    if not roster_rows:
+        return unavailable_roster_impact(
+            raw_value_delta=raw_value_delta,
+            reason=(
+                "Your saved fantasy team does not have rostered players yet."
+            ),
+        )
+
+    outgoing_ids = {
+        str(
+            player_value["player"][
+                "player_id"
+            ]
+        )
+        for player_value in team_a_player_values
+    }
+
+    roster_ids = {
+        roster_player.player_id
+        for roster_player, _player in roster_rows
+    }
+
+    missing_outgoing_ids = (
+        outgoing_ids - roster_ids
+    )
+
+    if missing_outgoing_ids:
+        return unavailable_roster_impact(
+            raw_value_delta=raw_value_delta,
+            reason=(
+                "Roster-adjusted analysis needs Team A (You Send) players "
+                "to be on your saved roster."
+            ),
+        )
+
+    roster_values = [
+        {
+            **build_trade_player_value(
+                database=database,
+                player=player,
+                season=season,
+                season_type=season_type,
+                scoring_format=scoring_format,
+                replacement_levels=replacement_levels,
+            ),
+            "is_current_starter": bool(
+                roster_player.is_starter
+            ),
+        }
+        for roster_player, player in roster_rows
+    ]
+
+    incoming_values = [
+        {
+            **player_value,
+            "is_current_starter": False,
+        }
+        for player_value in team_b_player_values
+    ]
+
+    post_trade_values = [
+        player_value
+        for player_value in roster_values
+        if str(
+            player_value["player"][
+                "player_id"
+            ]
+        )
+        not in outgoing_ids
+    ] + incoming_values
+
+    config = get_league_analytics_config(
+        database=database,
+        league_id=fantasy_team.league_id,
+    )
+
+    pre_lineup = score_trade_roster(
+        player_values=roster_values,
+        qb_slots=config.qb_slots,
+        rb_slots=config.rb_slots,
+        wr_slots=config.wr_slots,
+        te_slots=config.te_slots,
+        flex_slots=config.flex_slots,
+        superflex_slots=config.superflex_slots,
+        dst_slots=config.dst_slots,
+        k_slots=config.k_slots,
+        bench_slots=config.bench_slots,
+    )
+    post_lineup = score_trade_roster(
+        player_values=post_trade_values,
+        qb_slots=config.qb_slots,
+        rb_slots=config.rb_slots,
+        wr_slots=config.wr_slots,
+        te_slots=config.te_slots,
+        flex_slots=config.flex_slots,
+        superflex_slots=config.superflex_slots,
+        dst_slots=config.dst_slots,
+        k_slots=config.k_slots,
+        bench_slots=config.bench_slots,
+    )
+
+    starter_impact = round(
+        post_lineup["starter_value"]
+        - pre_lineup["starter_value"],
+        2,
+    )
+    depth_impact = round(
+        (
+            post_lineup["depth_value"]
+            - pre_lineup["depth_value"]
+        )
+        * DEPTH_IMPACT_WEIGHT,
+        2,
+    )
+    replacement_adjustment = round(
+        starter_impact
+        - raw_value_delta,
+        2,
+    )
+    position_need_adjustment = (
+        calculate_position_need_adjustment(
+            roster_values=roster_values,
+            outgoing_values=team_a_player_values,
+            incoming_values=team_b_player_values,
+            qb_slots=config.qb_slots,
+            rb_slots=config.rb_slots,
+            wr_slots=config.wr_slots,
+            te_slots=config.te_slots,
+        )
+    )
+    net_roster_impact = round(
+        starter_impact
+        + depth_impact
+        + position_need_adjustment,
+        2,
+    )
+
+    return {
+        "available": True,
+        "unavailable_reason": None,
+        "raw_value_delta": raw_value_delta,
+        "replacement_adjustment": (
+            replacement_adjustment
+        ),
+        "starter_impact": starter_impact,
+        "position_need_adjustment": (
+            position_need_adjustment
+        ),
+        "depth_impact": depth_impact,
+        "net_roster_impact": net_roster_impact,
+        "pre_trade_starter_value": round(
+            pre_lineup["starter_value"],
+            2,
+        ),
+        "post_trade_starter_value": round(
+            post_lineup["starter_value"],
+            2,
+        ),
+        "pre_trade_depth_value": round(
+            pre_lineup["depth_value"],
+            2,
+        ),
+        "post_trade_depth_value": round(
+            post_lineup["depth_value"],
+            2,
+        ),
+    }
+
+
+def unavailable_roster_impact(
+    *,
+    raw_value_delta: float,
+    reason: str,
+) -> dict:
+    """Return a structured unavailable roster-impact result."""
+    return {
+        "available": False,
+        "unavailable_reason": reason,
+        "raw_value_delta": raw_value_delta,
+        "replacement_adjustment": None,
+        "starter_impact": None,
+        "position_need_adjustment": None,
+        "depth_impact": None,
+        "net_roster_impact": None,
+        "pre_trade_starter_value": None,
+        "post_trade_starter_value": None,
+        "pre_trade_depth_value": None,
+        "post_trade_depth_value": None,
+    }
+
+
+def score_trade_roster(
+    *,
+    player_values: list[dict],
+    qb_slots: int,
+    rb_slots: int,
+    wr_slots: int,
+    te_slots: int,
+    flex_slots: int,
+    superflex_slots: int,
+    dst_slots: int,
+    k_slots: int,
+    bench_slots: int,
+) -> dict[str, float]:
+    """Score the best legal starter group plus top bench depth."""
+    selected_ids: set[str] = set()
+    starter_value = 0.0
+
+    def select_best(
+        positions: set[str],
+        count: int,
+    ) -> None:
+        nonlocal starter_value
+        candidates = [
+            player_value
+            for player_value in player_values
+            if get_trade_player_position(
+                player_value
+            )
+            in positions
+            and get_trade_player_id(
+                player_value
+            )
+            not in selected_ids
+        ]
+        candidates.sort(
+            key=lambda item: float(
+                item["trade_value"]
+            ),
+            reverse=True,
+        )
+
+        for player_value in candidates[
+            : max(int(count), 0)
+        ]:
+            selected_ids.add(
+                get_trade_player_id(
+                    player_value
+                )
+            )
+            starter_value += float(
+                player_value["trade_value"]
+            )
+
+    select_best({"QB"}, qb_slots)
+    select_best({"RB"}, rb_slots)
+    select_best({"WR"}, wr_slots)
+    select_best({"TE"}, te_slots)
+    select_best({"DST"}, dst_slots)
+    select_best({"K"}, k_slots)
+    select_best({"RB", "WR", "TE"}, flex_slots)
+    select_best(
+        {"QB", "RB", "WR", "TE"},
+        superflex_slots,
+    )
+
+    bench_candidates = [
+        player_value
+        for player_value in player_values
+        if get_trade_player_id(
+            player_value
+        )
+        not in selected_ids
+    ]
+    bench_candidates.sort(
+        key=lambda item: float(
+            item["trade_value"]
+        ),
+        reverse=True,
+    )
+
+    depth_value = sum(
+        float(player_value["trade_value"])
+        for player_value in bench_candidates[
+            : max(int(bench_slots), 0)
+        ]
+    )
+
+    return {
+        "starter_value": round(
+            starter_value,
+            2,
+        ),
+        "depth_value": round(
+            depth_value,
+            2,
+        ),
+    }
+
+
+def calculate_position_need_adjustment(
+    *,
+    roster_values: list[dict],
+    outgoing_values: list[dict],
+    incoming_values: list[dict],
+    qb_slots: int,
+    rb_slots: int,
+    wr_slots: int,
+    te_slots: int,
+) -> float:
+    """Reward moves that address thin direct starter positions."""
+    requirements = {
+        "QB": max(int(qb_slots), 0),
+        "RB": max(int(rb_slots), 0),
+        "WR": max(int(wr_slots), 0),
+        "TE": max(int(te_slots), 0),
+    }
+    counts: defaultdict[str, int] = (
+        defaultdict(int)
+    )
+
+    for player_value in roster_values:
+        position = get_trade_player_position(
+            player_value
+        )
+        if position in requirements:
+            counts[position] += 1
+
+    def need_score(
+        player_value: dict,
+    ) -> float:
+        position = get_trade_player_position(
+            player_value
+        )
+        required = requirements.get(
+            position,
+            0,
+        )
+        if required <= 0:
+            return 0.0
+
+        count = counts.get(
+            position,
+            0,
+        )
+        if count <= required:
+            return POSITION_NEED_WEIGHT
+
+        if count == required + 1:
+            return POSITION_NEED_WEIGHT / 2
+
+        return -POSITION_NEED_WEIGHT / 3
+
+    incoming_score = sum(
+        need_score(player_value)
+        for player_value in incoming_values
+    )
+    outgoing_score = sum(
+        need_score(player_value)
+        for player_value in outgoing_values
+    )
+
+    return round(
+        incoming_score - outgoing_score,
+        2,
+    )
+
+
+def get_trade_player_position(
+    player_value: dict,
+) -> str:
+    """Return normalized position for a trade-value dict."""
+    return normalize_position(
+        player_value["player"].get(
+            "position"
+        )
+    )
+
+
+def get_trade_player_id(
+    player_value: dict,
+) -> str:
+    """Return player id for a trade-value dict."""
+    return str(
+        player_value["player"][
+            "player_id"
+        ]
+    )
+
+
+def determine_algorithm_verdict(
+    *,
+    raw_value_delta: float,
+    roster_impact: dict,
+) -> str:
+    """Return the deterministic verdict from roster-adjusted impact."""
+    decision_value = (
+        float(
+            roster_impact[
+                "net_roster_impact"
+            ]
+        )
+        if roster_impact.get(
+            "available"
+        )
+        and roster_impact.get(
+            "net_roster_impact"
+        )
+        is not None
+        else raw_value_delta
+    )
+
+    if decision_value >= 5:
+        return "ACCEPT"
+
+    if decision_value >= 1:
+        return "LEAN_ACCEPT"
+
+    if decision_value <= -5:
+        return "REJECT"
+
+    if decision_value <= -1:
+        return "LEAN_REJECT"
+
+    return "NEUTRAL"
+
+
+def algorithm_verdict_to_action(
+    verdict: str,
+) -> str:
+    """Map rich deterministic verdict to the compatibility action."""
+    if verdict in {
+        "ACCEPT",
+        "LEAN_ACCEPT",
+    }:
+        return "accept"
+
+    if verdict in {
+        "REJECT",
+        "LEAN_REJECT",
+    }:
+        return "reject"
+
+    return "hold"
+
+
+def algorithm_verdict_to_legacy_recommendation(
+    verdict: str,
+) -> tuple[str, str]:
+    """Map rich deterministic verdict to the legacy recommendation shape."""
+    if verdict == "ACCEPT":
+        return (
+            "STRONGLY_FAVOURS_TEAM_B",
+            "TEAM_B",
+        )
+
+    if verdict == "LEAN_ACCEPT":
+        return (
+            "SLIGHTLY_FAVOURS_TEAM_B",
+            "TEAM_B",
+        )
+
+    if verdict == "REJECT":
+        return (
+            "STRONGLY_FAVOURS_TEAM_A",
+            "TEAM_A",
+        )
+
+    if verdict == "LEAN_REJECT":
+        return (
+            "SLIGHTLY_FAVOURS_TEAM_A",
+            "TEAM_A",
+        )
+
+    return "FAIR", "EVEN"
+
+
+def build_deterministic_trade_reasons(
+    *,
+    raw_value_delta: float,
+    raw_value_delta_percent: float,
+    roster_impact: dict,
+    verdict: str,
+) -> list[str]:
+    """Build 2-4 concise reasons for the deterministic verdict."""
+    reasons = [
+        (
+            f"You gain {raw_value_delta:+.2f} in raw player value "
+            f"({raw_value_delta_percent:+.1f}%)."
+            if raw_value_delta >= 0
+            else f"You lose {raw_value_delta:.2f} in raw player value "
+            f"({raw_value_delta_percent:.1f}%)."
+        )
+    ]
+
+    if not roster_impact.get(
+        "available"
+    ):
+        reasons.append(
+            roster_impact.get(
+                "unavailable_reason"
+            )
+            or "Roster-adjusted impact is unavailable."
+        )
+        reasons.append(
+            "Final deterministic verdict falls back to raw value until roster context is available."
+        )
+        return reasons[:4]
+
+    starter_impact = float(
+        roster_impact[
+            "starter_impact"
+        ]
+        or 0.0
+    )
+    replacement_adjustment = float(
+        roster_impact[
+            "replacement_adjustment"
+        ]
+        or 0.0
+    )
+    depth_impact = float(
+        roster_impact[
+            "depth_impact"
+        ]
+        or 0.0
+    )
+    position_need_adjustment = float(
+        roster_impact[
+            "position_need_adjustment"
+        ]
+        or 0.0
+    )
+    net_roster_impact = float(
+        roster_impact[
+            "net_roster_impact"
+        ]
+        or 0.0
+    )
+
+    reasons.append(
+        f"Starter lineup impact is {starter_impact:+.2f} after replacing outgoing players."
+    )
+
+    if abs(
+        replacement_adjustment
+    ) >= 1:
+        reasons.append(
+            f"Replacement adjustment is {replacement_adjustment:+.2f}, bridging raw value to your actual lineup."
+        )
+    elif abs(
+        depth_impact
+    ) >= 0.5:
+        reasons.append(
+            f"Bench/depth impact is {depth_impact:+.2f} after weighting backup value."
+        )
+
+    if abs(
+        position_need_adjustment
+    ) >= 0.5:
+        reasons.append(
+            f"Position-need adjustment is {position_need_adjustment:+.2f} based on your current roster shape."
+        )
+
+    reasons.append(
+        f"Net roster impact is {net_roster_impact:+.2f}, so Fantasy IQ marks this as {format_algorithm_verdict(verdict)}."
+    )
+
+    return reasons[:4]
+
+
+def build_roster_adjusted_trade_summary(
+    *,
+    verdict: str,
+    raw_value_delta: float,
+    roster_impact: dict,
+) -> str:
+    """Build final deterministic summary focused on roster-adjusted result."""
+    label = format_algorithm_verdict(
+        verdict
+    )
+
+    if not roster_impact.get(
+        "available"
+    ):
+        return (
+            f"Fantasy IQ says {label}. Raw value delta is "
+            f"{raw_value_delta:+.2f}; roster-adjusted impact is unavailable, "
+            "so the deterministic verdict uses raw trade value."
+        )
+
+    net_roster_impact = float(
+        roster_impact[
+            "net_roster_impact"
+        ]
+        or 0.0
+    )
+    starter_impact = float(
+        roster_impact[
+            "starter_impact"
+        ]
+        or 0.0
+    )
+
+    if raw_value_delta > 0 and net_roster_impact < 0:
+        return (
+            f"Fantasy IQ says {label}. You gain {raw_value_delta:+.2f} raw "
+            "player value, but the simulated roster impact is "
+            f"{net_roster_impact:+.2f} because your starting lineup changes by "
+            f"{starter_impact:+.2f} after replacements."
+        )
+
+    if raw_value_delta < 0 and net_roster_impact > 0:
+        return (
+            f"Fantasy IQ says {label}. You lose {raw_value_delta:.2f} raw "
+            "player value, but the simulated roster impact is "
+            f"{net_roster_impact:+.2f} because the deal improves your lineup fit."
+        )
+
+    return (
+        f"Fantasy IQ says {label}. Raw value delta is {raw_value_delta:+.2f} "
+        f"and roster-adjusted impact is {net_roster_impact:+.2f}."
+    )
+
+
+def format_algorithm_verdict(
+    verdict: str,
+) -> str:
+    """Format a deterministic verdict for readable copy."""
+    return verdict.replace(
+        "_",
+        " ",
+    ).title()
+
+
 def build_trade_summary(
     *,
     team_a_value: float,
@@ -590,15 +1102,15 @@ def build_trade_summary(
     if recommendation == "FAIR":
         return (
             "This trade is closely balanced. "
-            f"Team A has a total value of {team_a_value:.2f}, "
-            f"while Team B has a total value of {team_b_value:.2f}. "
+            f"Team A (You Send) has a total value of {team_a_value:.2f}, "
+            f"while Team B (You Receive) has a total value of {team_b_value:.2f}. "
             f"The fairness score is {fairness_score:.1f}."
         )
 
     favoured_side = (
-        "Team A"
+        "Team A (You Send)"
         if "TEAM_A" in recommendation
-        else "Team B"
+        else "Team B (You Receive)"
     )
 
     strength = (
@@ -611,7 +1123,7 @@ def build_trade_summary(
 
     return (
         f"This trade {strength} favours {favoured_side}. "
-        f"Team A has a total value of {team_a_value:.2f}, "
-        f"while Team B has a total value of {team_b_value:.2f}. "
+        f"Team A (You Send) has a total value of {team_a_value:.2f}, "
+        f"while Team B (You Receive) has a total value of {team_b_value:.2f}. "
         f"The fairness score is {fairness_score:.1f}."
     )

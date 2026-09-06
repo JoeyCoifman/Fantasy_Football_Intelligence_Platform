@@ -3,6 +3,7 @@ export type PlayerSearchResult = {
   display_name: string;
   position: string | null;
   latest_team: string | null;
+  bye_week: number | null;
   headshot: string | null;
 };
 
