@@ -2,10 +2,20 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_serializer
 
 
-class DataSyncStepResponse(BaseModel):
+class PublicSyncResponse(BaseModel):
+    """Raw operational errors stay in database records and server logs."""
+
+    error_message: str | None = None
+
+    @field_serializer("error_message")
+    def hide_operational_error(self, value):
+        return None
+
+
+class DataSyncStepResponse(PublicSyncResponse):
     """One completed step inside a data-sync run."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -21,7 +31,7 @@ class DataSyncStepResponse(BaseModel):
     error_message: str | None
 
 
-class DataSyncRunSummaryResponse(BaseModel):
+class DataSyncRunSummaryResponse(PublicSyncResponse):
     """Summary information for one complete updater run."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -44,7 +54,7 @@ class DataSyncRunDetailResponse(DataSyncRunSummaryResponse):
     steps: list[DataSyncStepResponse]
 
 
-class DatasetStatusResponse(BaseModel):
+class DatasetStatusResponse(PublicSyncResponse):
     """Most recent status for one updater dataset."""
 
     dataset: str

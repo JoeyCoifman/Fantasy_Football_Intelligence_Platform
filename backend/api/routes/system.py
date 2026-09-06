@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from math import ceil
+from secrets import compare_digest
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.database import SessionLocal
+from app.config import settings
 from Data_Pipeline.updater import determine_nfl_season
 from models.data_sync_run import DataSyncRun, DataSyncStep
 from schemas.system import (
@@ -20,9 +22,20 @@ from schemas.system import (
 )
 
 
+def require_operations_access(x_operations_token: str | None = Header(default=None)) -> None:
+    """Diagnostics are disabled unless a separate server-only secret is configured."""
+    expected = settings.SYSTEM_STATUS_TOKEN
+    if not expected:
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not x_operations_token or not compare_digest(x_operations_token.encode(), expected.encode()):
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
+
 router = APIRouter(
     prefix="/system",
     tags=["System"],
+    dependencies=[Depends(require_operations_access)],
+    include_in_schema=False,
 )
 
 DEFAULT_STALE_AFTER_MINUTES = 24 * 60

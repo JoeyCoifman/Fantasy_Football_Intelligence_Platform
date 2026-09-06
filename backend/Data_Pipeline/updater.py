@@ -13,6 +13,7 @@ from typing import Callable
 from sqlalchemy import select
 
 from app.database import SessionLocal
+from app.job_lock import serialized_job
 from Data_Pipeline.exceptions import DatasetNotAvailableYetError
 from Data_Pipeline.loaders.games import (
     import_games,
@@ -37,6 +38,8 @@ VALID_MODES = (
     "full",
     "scores",
     "stats",
+    "weekly-stats",
+    "play-by-play",
     "rosters",
 )
 
@@ -112,14 +115,14 @@ def get_mode_selection(mode: str) -> UpdateSelection:
             include_plays=False,
         )
 
-    if normalized_mode == "stats":
+    if normalized_mode in {"stats", "weekly-stats", "play-by-play"}:
         return UpdateSelection(
             include_teams=False,
             include_players=False,
             include_games=False,
             include_preseason=False,
-            include_weekly_stats=True,
-            include_plays=True,
+            include_weekly_stats=normalized_mode != "play-by-play",
+            include_plays=normalized_mode != "weekly-stats",
         )
 
     if normalized_mode == "rosters":
@@ -141,13 +144,13 @@ def get_mode_selection(mode: str) -> UpdateSelection:
 def check_for_active_sync_run(
     *,
     stale_after_minutes: int,
+    lock_acquired: bool = False,
 ) -> None:
     """
-    Prevent overlapping updater executions.
+    Recover bookkeeping left by an interrupted updater.
 
-    A recent RUNNING record blocks a new update. An old RUNNING record
-    is assumed to belong to a process that crashed or was interrupted,
-    so it is marked FAILED before the new update begins.
+    The caller's advisory lock is authoritative. Without that lock, retain
+    the legacy age check for callers using this helper directly.
     """
     database = SessionLocal()
 
@@ -175,7 +178,7 @@ def check_for_active_sync_run(
             minutes=stale_after_minutes,
         )
 
-        if run_age <= stale_threshold:
+        if run_age <= stale_threshold and not lock_acquired:
             age_minutes = run_age.total_seconds() / 60
 
             raise RuntimeError(
@@ -194,10 +197,8 @@ def check_for_active_sync_run(
             1,
         )
         active_run.error_message = (
-            "The updater found this run still marked RUNNING "
-            f"after more than {stale_after_minutes} minutes. "
-            "It was automatically marked FAILED before a new "
-            "update began."
+            "An interrupted updater left this run marked RUNNING. "
+            "It was marked FAILED before the next update began."
         )
 
         database.commit()
@@ -605,6 +606,7 @@ def build_update_steps(
     return steps
 
 
+@serialized_job
 def update_platform(
     *,
     season: int,
@@ -634,6 +636,7 @@ def update_platform(
 
     check_for_active_sync_run(
         stale_after_minutes=stale_run_minutes,
+        lock_acquired=True,
     )
 
     print()
@@ -766,7 +769,7 @@ def parse_arguments() -> argparse.Namespace:
         choices=VALID_MODES,
         default="full",
         help=(
-            "Update mode: full, scores, stats, or rosters. "
+            "Update mode: full, scores, stats, weekly-stats, play-by-play, or rosters. "
             "Defaults to full."
         ),
     )
@@ -798,8 +801,8 @@ def parse_arguments() -> argparse.Namespace:
         type=int,
         default=DEFAULT_STALE_RUN_MINUTES,
         help=(
-            "A RUNNING update older than this value is assumed "
-            "to have crashed and is marked FAILED."
+            "Legacy bookkeeping threshold. The database lock always prevents "
+            "overlap; orphaned RUNNING records are recovered after acquiring it."
         ),
     )
 

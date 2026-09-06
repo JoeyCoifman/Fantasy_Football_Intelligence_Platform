@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 
 import { AccountMenu } from "@/components/account-menu";
-import DataStatusBadge from "@/components/data-status-badge";
 
 const navigationItems = [
   { label: "Dashboard", href: "/dashboard", icon: Home },
@@ -34,7 +33,6 @@ const navigationItems = [
   { label: "Draft", href: "/draft-assistant", icon: ClipboardList },
   { label: "Draft Simulator", href: "/draft-simulator", icon: ClipboardPenLine },
   { label: "Trades", href: "/trade-analyzer", icon: Shield },
-  { label: "Operations", href: "/system-status", icon: Shield },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -96,10 +94,6 @@ export default function Sidebar() {
           })}
         </nav>
 
-        <div className="ml-auto hidden min-w-fit shrink-0 items-stretch min-[1700px]:flex">
-          <DataStatusBadge />
-        </div>
-
         <div className="hidden min-w-0 shrink-0 xl:block">
           <AccountMenu />
         </div>
@@ -127,10 +121,6 @@ export default function Sidebar() {
             >
               <X size={20} />
             </button>
-          </div>
-
-          <div className="border-t border-white/10 p-3">
-            <DataStatusBadge />
           </div>
 
           <div className="border-t border-white/10 px-4 py-3">
