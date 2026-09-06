@@ -1,15 +1,20 @@
 """Authentication routes for Fantasy IQ."""
 
 from uuid import UUID
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from supabase import create_client
+from supabase_auth.errors import AuthApiError
 
 from app.auth import get_authenticated_claims, get_current_user
 from app.config import settings
 from app.database import get_db
 from app.supabase_keys import admin_key, browser_key
+from data_pipeline.certificates import configure_requests_ca_bundle
 from models.user import User
 from schemas.auth import (
     AuthConfigResponse,
@@ -68,20 +73,11 @@ def register_user(
     email = str(payload.email).strip().lower()
     display_name = payload.display_name.strip()
 
-    if user_exists_for_email(
-        database=database,
-        email=email,
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account already exists for this email. Sign in instead.",
-        )
+    configure_requests_ca_bundle()
+    client = create_client(settings.SUPABASE_URL, secret_key)
+    retire_stale_profile(database=database, email=email, client=client)
 
     try:
-        client = create_client(
-            settings.SUPABASE_URL,
-            secret_key,
-        )
         response = client.auth.admin.create_user(
             {
                 "email": email,
@@ -94,6 +90,7 @@ def register_user(
             }
         )
     except Exception as exc:
+        database.rollback()
         message = str(exc)
         status_code = (
             status.HTTP_409_CONFLICT
@@ -127,7 +124,16 @@ def register_user(
         display_name=display_name,
     )
     database.add(user)
-    database.commit()
+    try:
+        database.commit()
+    except SQLAlchemyError as exc:
+        database.rollback()
+        # Compensate for a profile write failure so retrying signup remains possible.
+        try:
+            client.auth.admin.delete_user(str(user_id))
+        except Exception:
+            logging.getLogger(__name__).error("Could not roll back Auth user after profile creation failed.")
+        raise HTTPException(status_code=503, detail="Account setup could not be completed. Please try again.") from exc
     database.refresh(user)
 
     return CurrentUserResponse.model_validate(user)
@@ -190,6 +196,7 @@ def sync_profile(
     user = database.get(User, user_id)
 
     if user is None:
+        retire_stale_profile(database=database, email=email)
         user = User(
             id=user_id,
             email=email,
@@ -255,19 +262,39 @@ def normalize_email(claims: dict) -> str:
     return email
 
 
-def user_exists_for_email(
+def retire_stale_profile(
     *,
     database: Session,
     email: str,
-) -> bool:
-    """Return whether Fantasy IQ already has a user for this email."""
-
-    return (
-        database.query(User.id)
-        .filter(User.email == email)
-        .first()
-        is not None
+    client=None,
+) -> None:
+    """Free an orphaned email only after Auth definitively reports its UUID deleted."""
+    existing = database.scalar(
+        select(User).where(func.lower(User.email) == email.lower()).with_for_update()
     )
+    if existing is None:
+        return
+    if client is None:
+        key = admin_key()
+        if not key:
+            raise HTTPException(status_code=503, detail="Account verification is temporarily unavailable.")
+        configure_requests_ca_bundle()
+        client = create_client(settings.SUPABASE_URL, key)
+    try:
+        response = client.auth.admin.get_user_by_id(str(existing.id))
+    except AuthApiError as exc:
+        if exc.status != 404 or exc.code != "user_not_found":
+            raise HTTPException(status_code=503, detail="Account verification is temporarily unavailable. Please try again.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Account verification is temporarily unavailable. Please try again.") from exc
+    else:
+        if not getattr(response, "user", None):
+            raise HTTPException(status_code=503, detail="Account verification is temporarily unavailable.")
+        raise HTTPException(status_code=409, detail="An account already exists for this email. Sign in instead.")
+
+    # Preserve old ownership under the deleted identity; never give it to a new signup.
+    existing.email = f"deleted-{existing.id}@accounts.example.com"
+    database.flush()
 
 
 def resolve_display_name(

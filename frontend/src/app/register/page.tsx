@@ -62,6 +62,16 @@ export default function RegisterPage() {
   ) {
     event.preventDefault();
 
+    if (!displayName.trim()) {
+      setError("Enter a display name.");
+      return;
+    }
+
+    if (password.length < 10 || password.length > 128) {
+      setError("Password must be between 10 and 128 characters.");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -131,6 +141,7 @@ export default function RegisterPage() {
             <input
               value={displayName}
               required
+              maxLength={100}
               onChange={(event) =>
                 setDisplayName(event.target.value)
               }
@@ -167,12 +178,18 @@ export default function RegisterPage() {
               type="password"
               value={password}
               required
-              minLength={6}
+              minLength={10}
+              maxLength={128}
+              autoComplete="new-password"
+              aria-describedby="password-requirements"
               onChange={(event) =>
                 setPassword(event.target.value)
               }
               className="field-control mt-2 px-4 py-3 font-semibold"
             />
+            <span id="password-requirements" className="mt-2 block text-xs text-neutral-600">
+              10 to 128 characters.
+            </span>
           </label>
 
           <label className="mt-4 block">
@@ -183,7 +200,9 @@ export default function RegisterPage() {
               type="password"
               value={confirmPassword}
               required
-              minLength={6}
+              minLength={10}
+              maxLength={128}
+              autoComplete="new-password"
               onChange={(event) =>
                 setConfirmPassword(
                   event.target.value,

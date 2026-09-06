@@ -311,6 +311,26 @@ async function readAuthError(response: Response) {
       return data.detail;
     }
 
+    if (Array.isArray(data.detail)) {
+      const fieldLabels: Record<string, string> = {
+        email: "Email",
+        password: "Password",
+        display_name: "Display name",
+      };
+      const messages = data.detail.flatMap((issue: unknown) => {
+        if (!issue || typeof issue !== "object" || !("msg" in issue) || typeof issue.msg !== "string") {
+          return [];
+        }
+        const location = "loc" in issue && Array.isArray(issue.loc) ? issue.loc : [];
+        const field = location.at(-1);
+        const label = typeof field === "string" ? fieldLabels[field] : undefined;
+        return [label ? `${label}: ${issue.msg}` : issue.msg];
+      });
+      if (messages.length) {
+        return messages.join(" ");
+      }
+    }
+
     return (
       data.error_description ??
       data.message ??

@@ -3,6 +3,7 @@
 import os
 import base64
 import json
+import pytest
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from app.database import Base, get_db
 from app.main import app
 from api.routes import auth as auth_routes
 from models.user import User
+from supabase_auth.errors import AuthApiError
 
 
 USER_ID = UUID("aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa")
@@ -206,5 +208,105 @@ def test_register_creates_confirmed_auth_user_and_profile(monkeypatch):
         user = database.get(User, USER_ID)
         assert user is not None
         assert user.email == "newuser@example.com"
+    finally:
+        database.close()
+
+
+OLD_USER_ID = UUID("bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb")
+
+
+def install_stale_profile(monkeypatch, lookup_error=None, create_error=None):
+    with TestingSessionLocal.begin() as database:
+        database.add(User(id=OLD_USER_ID, email="newuser@example.com", display_name="Old identity"))
+    calls = []
+
+    class Admin:
+        def get_user_by_id(self, user_id):
+            assert user_id == str(OLD_USER_ID)
+            if lookup_error:
+                raise lookup_error
+            return SimpleNamespace(user=SimpleNamespace(id=user_id))
+
+        def create_user(self, payload):
+            calls.append("create")
+            if create_error:
+                raise create_error
+            return SimpleNamespace(user=SimpleNamespace(id=str(USER_ID)))
+
+        def delete_user(self, user_id):
+            calls.append(("delete", user_id))
+
+    client = SimpleNamespace(auth=SimpleNamespace(admin=Admin()))
+    monkeypatch.setattr(auth_routes.settings, "SUPABASE_SERVICE_ROLE_KEY", "server-secret")
+    monkeypatch.setattr(auth_routes, "create_client", lambda *_: client)
+    return calls
+
+
+def register_test_account():
+    return TestClient(app).post("/api/v1/auth/register", json={
+        "email": "NewUser@example.com", "password": "password123", "display_name": "New identity",
+    })
+
+
+def test_deleted_auth_user_does_not_block_registration(monkeypatch):
+    install_stale_profile(monkeypatch, AuthApiError("Deleted", 404, "user_not_found"))
+    assert register_test_account().status_code == 201
+    with TestingSessionLocal() as database:
+        assert database.get(User, USER_ID).email == "newuser@example.com"
+        old = database.get(User, OLD_USER_ID)
+        assert old.email == f"deleted-{OLD_USER_ID}@accounts.example.com"
+        assert old.display_name == "Old identity"
+
+
+def test_existing_auth_account_still_blocks_duplicate_registration(monkeypatch):
+    calls = install_stale_profile(monkeypatch)
+    assert register_test_account().status_code == 409
+    assert calls == []
+    with TestingSessionLocal() as database:
+        assert database.get(User, OLD_USER_ID).email == "newuser@example.com"
+
+
+@pytest.mark.parametrize("error", [
+    AuthApiError("Unavailable", 503, "unexpected_failure"),
+    AuthApiError("Not authorized", 401, "not_admin"),
+    AuthApiError("Wrong endpoint", 404, None),
+    ConnectionError("Connection failed"),
+])
+def test_lookup_failures_never_retire_profiles(monkeypatch, error):
+    calls = install_stale_profile(monkeypatch, error)
+    assert register_test_account().status_code == 503
+    assert calls == []
+    with TestingSessionLocal() as database:
+        assert database.get(User, OLD_USER_ID).email == "newuser@example.com"
+
+
+def test_signup_failure_rolls_back_stale_profile_change(monkeypatch):
+    install_stale_profile(monkeypatch, AuthApiError("Deleted", 404, "user_not_found"),
+                          AuthApiError("Email already registered", 422, "email_exists"))
+    assert register_test_account().status_code == 409
+    with TestingSessionLocal() as database:
+        assert database.get(User, OLD_USER_ID).email == "newuser@example.com"
+        assert database.get(User, USER_ID) is None
+
+
+def test_sync_recovers_recreated_auth_identity(monkeypatch):
+    install_stale_profile(monkeypatch, AuthApiError("Deleted", 404, "user_not_found"))
+    app.dependency_overrides[get_authenticated_claims] = override_claims
+    response = TestClient(app).post("/api/v1/auth/sync-profile", json={"display_name": "New identity"})
+    assert response.status_code == 200
+    assert response.json()["id"] == str(USER_ID)
+
+
+def test_profile_commit_failure_removes_new_auth_user(monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+    calls = install_stale_profile(monkeypatch, AuthApiError("Deleted", 404, "user_not_found"))
+    database = TestingSessionLocal()
+    app.dependency_overrides[get_db] = lambda: database
+    monkeypatch.setattr(database, "commit", lambda: (_ for _ in ()).throw(SQLAlchemyError("Write failed")))
+    try:
+        assert register_test_account().status_code == 503
+        assert calls == ["create", ("delete", str(USER_ID))]
+        assert database.get(User, OLD_USER_ID).email == "newuser@example.com"
+        assert database.get(User, USER_ID) is None
     finally:
         database.close()
