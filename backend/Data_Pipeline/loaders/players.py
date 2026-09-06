@@ -5,7 +5,7 @@ from typing import Any
 
 import nflreadpy as nfl
 
-from data_pipeline.utils import bulk_upsert, clean_value
+from Data_Pipeline.utils import bulk_upsert, clean_value
 from models.player import Player
 
 

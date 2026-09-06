@@ -14,6 +14,7 @@ from services.ai_advisor.provider import (
 )
 from app.config import settings
 from app.url_security import validated_http_url
+from Data_Pipeline.certificates import configure_requests_ca_bundle
 
 
 MAX_PROVIDER_RESPONSE_BYTES = 2_000_000
@@ -38,6 +39,17 @@ class OpenRouterProvider(AIProvider):
             settings.OPENROUTER_BASE_URL,
             require_https=True,
         )
+        configure_requests_ca_bundle()
+
+    def is_available(self) -> bool:
+        """Check API-key acceptance without generating a paid completion."""
+        request = Request(f"{self.base_url}/key", headers={"Authorization": f"Bearer {self.api_key}"})
+        try:
+            with urlopen(request, timeout=5) as response:
+                raw = json.loads(response.read(MAX_PROVIDER_RESPONSE_BYTES))
+            return isinstance(raw, dict) and isinstance(raw.get("data"), dict)
+        except (OSError, ValueError):
+            return False
 
     def generate_json(
         self,
@@ -51,6 +63,7 @@ class OpenRouterProvider(AIProvider):
             "response_format": {
                 "type": "json_object"
             },
+            "provider": {"require_parameters": True},
             "messages": [
                 {
                     "role": "system",
@@ -106,6 +119,7 @@ class OpenRouterProvider(AIProvider):
             ]
         )
 
-        return json.loads(
-            content
-        )
+        result = json.loads(content)
+        if not isinstance(result, dict):
+            raise ValueError("OpenRouter did not return a JSON object.")
+        return result

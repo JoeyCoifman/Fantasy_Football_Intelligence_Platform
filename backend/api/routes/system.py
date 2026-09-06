@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.database import SessionLocal
-from data_pipeline.updater import determine_nfl_season
+from Data_Pipeline.updater import determine_nfl_season
 from models.data_sync_run import DataSyncRun, DataSyncStep
 from schemas.system import (
     DatasetStatusResponse,

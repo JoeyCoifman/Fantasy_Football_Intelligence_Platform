@@ -11,7 +11,7 @@ os.environ.setdefault(
 
 import polars as pl
 
-from data_pipeline.loaders import weekly_stats
+from Data_Pipeline.loaders import weekly_stats
 
 
 def source_row(**overrides):

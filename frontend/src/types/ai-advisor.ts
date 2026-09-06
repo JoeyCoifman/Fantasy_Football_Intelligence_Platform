@@ -43,7 +43,7 @@ export type AIAdvisorDecisionMetadata = {
 };
 
 export type AIAdvisorResponse = {
-  provider: "mock" | "ollama" | "openrouter";
+  provider: "mock" | "openrouter";
   model: string | null;
   processing_time_seconds: number | null;
   cached?: boolean;

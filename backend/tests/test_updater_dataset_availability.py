@@ -11,9 +11,9 @@ os.environ.setdefault(
     "postgresql://user:password@localhost:5432/test_database",
 )
 
-from data_pipeline.exceptions import DatasetNotAvailableYetError
-from data_pipeline import updater
-from data_pipeline.loaders import plays, weekly_stats
+from Data_Pipeline.exceptions import DatasetNotAvailableYetError
+from Data_Pipeline import updater
+from Data_Pipeline.loaders import plays, weekly_stats
 
 
 class ResponseStub:

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import nflreadpy as nfl
 import requests
 
-from data_pipeline.utils import bulk_upsert, clean_value
+from Data_Pipeline.utils import bulk_upsert, clean_value
 from models.game import Game
 
 

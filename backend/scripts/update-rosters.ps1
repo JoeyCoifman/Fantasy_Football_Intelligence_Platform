@@ -11,7 +11,7 @@ Set-Location $BackendPath
 "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Starting rosters update" |
     Tee-Object -FilePath $LogFile -Append
 
-& $PythonPath -m data_pipeline.updater --mode rosters *>&1 |
+& $PythonPath -m Data_Pipeline.updater --mode rosters *>&1 |
     Tee-Object -FilePath $LogFile -Append
 
 $ExitCode = $LASTEXITCODE

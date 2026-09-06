@@ -9,9 +9,6 @@ from services.ai_advisor.provider import (
 from services.ai_advisor.mock_provider import (
     MockAIProvider,
 )
-from services.ai_advisor.ollama_provider import (
-    OllamaProvider,
-)
 from services.ai_advisor.openrouter_provider import (
     OpenRouterProvider,
 )
@@ -21,6 +18,5 @@ __all__ = [
     "AIAdvisorService",
     "AIProvider",
     "MockAIProvider",
-    "OllamaProvider",
     "OpenRouterProvider",
 ]

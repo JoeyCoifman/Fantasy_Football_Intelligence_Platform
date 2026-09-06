@@ -15,8 +15,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from data_pipeline.certificates import configure_requests_ca_bundle
-from data_pipeline.exceptions import DatasetNotAvailableYetError
+from Data_Pipeline.certificates import configure_requests_ca_bundle
+from Data_Pipeline.exceptions import DatasetNotAvailableYetError
 from models.game import Game
 from models.play import Play
 

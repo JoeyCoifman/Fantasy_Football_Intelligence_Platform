@@ -17,9 +17,6 @@ from schemas.ai_advisor import (
 from services.ai_advisor.mock_provider import (
     MockAIProvider,
 )
-from services.ai_advisor.ollama_provider import (
-    OllamaProvider,
-)
 from services.ai_advisor.openrouter_provider import (
     OpenRouterProvider,
 )
@@ -74,13 +71,13 @@ class AIAdvisorService:
             .lower()
         )
 
-        if provider_name == "ollama":
-            return OllamaProvider()
-
         if provider_name == "openrouter":
             return OpenRouterProvider()
 
-        return MockAIProvider()
+        if provider_name == "mock":
+            return MockAIProvider()
+
+        raise RuntimeError("Unsupported AI provider. Configure FANTASY_IQ_AI_PROVIDER=openrouter.")
 
     # ------------------------------------------------------------------
     # EXECUTION

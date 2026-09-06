@@ -11,10 +11,10 @@ from typing import Any
 import nflreadpy as nfl
 import requests
 
-from data_pipeline.certificates import configure_requests_ca_bundle
+from Data_Pipeline.certificates import configure_requests_ca_bundle
 from app.database import SessionLocal
-from data_pipeline.exceptions import DatasetNotAvailableYetError
-from data_pipeline.utils import bulk_upsert, chunk_records
+from Data_Pipeline.exceptions import DatasetNotAvailableYetError
+from Data_Pipeline.utils import bulk_upsert, chunk_records
 from models.game import Game
 from models.player import Player
 from models.team import Team

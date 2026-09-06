@@ -8,7 +8,7 @@ import time
 import requests
 from sqlalchemy import select
 
-from data_pipeline.certificates import configure_requests_ca_bundle
+from Data_Pipeline.certificates import configure_requests_ca_bundle
 from models.game import Game
 from models.player import Player
 

@@ -1,8 +1,5 @@
 """Fantasy IQ AI Advisor API."""
 
-from urllib.error import URLError
-from urllib.request import urlopen
-
 from fastapi import (
     APIRouter,
     Depends,
@@ -11,6 +8,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.config import settings
 from app.auth import get_current_user
 from schemas.ai_advisor import (
     AIDraftAnalysisRequest,
@@ -38,21 +36,18 @@ def ai_status(
         get_db
     ),
 ):
-    service = AIAdvisorService(
-        database
-    )
+    try:
+        service = AIAdvisorService(database)
+    except (RuntimeError, ValueError):
+        return {
+            "provider": settings.FANTASY_IQ_AI_PROVIDER,
+            "model": settings.OPENROUTER_MODEL,
+            "status": "unavailable",
+        }
 
     status = "ready"
-
-    if service.provider.name == "ollama":
-        try:
-            with urlopen(  # nosec B310 - provider validates the base URL.
-                f"{service.provider.base_url}/api/tags",
-                timeout=2,
-            ):
-                status = "ready"
-        except (OSError, URLError):
-            status = "unavailable"
+    if service.provider.name == "openrouter" and not service.provider.is_available():
+        status = "unavailable"
 
     return {
         "provider": (

@@ -8,7 +8,7 @@
 - [ ] Pipeline refresh works
 - [ ] Analytics Engine works
 - [ ] Context Engine works
-- [ ] Ollama works locally
+- [ ] OpenRouter returns structured AI responses
 - [ ] AI fallback works
 - [ ] AI override validation works
 
@@ -41,7 +41,7 @@
 - [ ] Low-confidence disagreement keeps algorithm
 - [ ] Invalid player override rejected
 - [ ] Missing trade action rejected
-- [ ] Ollama unavailable falls back to algorithm
+- [ ] OpenRouter unavailable falls back to algorithm
 
 ## Demo Data
 

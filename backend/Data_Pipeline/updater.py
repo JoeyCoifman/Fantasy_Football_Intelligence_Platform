@@ -13,15 +13,15 @@ from typing import Callable
 from sqlalchemy import select
 
 from app.database import SessionLocal
-from data_pipeline.exceptions import DatasetNotAvailableYetError
-from data_pipeline.loaders.games import (
+from Data_Pipeline.exceptions import DatasetNotAvailableYetError
+from Data_Pipeline.loaders.games import (
     import_games,
     import_preseason_games,
 )
-from data_pipeline.loaders.players import import_players
-from data_pipeline.loaders.plays import load_plays
-from data_pipeline.loaders.teams import import_teams
-from data_pipeline.loaders.weekly_stats import import_weekly_stats
+from Data_Pipeline.loaders.players import import_players
+from Data_Pipeline.loaders.plays import load_plays
+from Data_Pipeline.loaders.teams import import_teams
+from Data_Pipeline.loaders.weekly_stats import import_weekly_stats
 from models.data_sync_run import DataSyncRun, DataSyncStep
 
 

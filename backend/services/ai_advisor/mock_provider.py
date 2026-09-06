@@ -37,7 +37,7 @@ class MockAIProvider(AIProvider):
                 "Context data was collected successfully.",
             ],
             "risks": [
-                "Ollama or OpenRouter is not currently active."
+                "OpenRouter is not currently active."
             ],
             "context_that_mattered": [],
             "confidence": 0.5,

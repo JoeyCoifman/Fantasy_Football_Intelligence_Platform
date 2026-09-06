@@ -14,7 +14,7 @@ from app.auth import get_authenticated_claims, get_current_user
 from app.config import settings
 from app.database import get_db
 from app.supabase_keys import admin_key, browser_key
-from data_pipeline.certificates import configure_requests_ca_bundle
+from Data_Pipeline.certificates import configure_requests_ca_bundle
 from models.user import User
 from schemas.auth import (
     AuthConfigResponse,

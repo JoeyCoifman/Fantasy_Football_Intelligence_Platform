@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 
 AIProviderName = Literal[
     "mock",
-    "ollama",
     "openrouter",
 ]
 
