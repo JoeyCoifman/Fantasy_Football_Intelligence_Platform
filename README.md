@@ -1,146 +1,165 @@
-# Fantasy IQ
 
-A full-stack fantasy football decision-support platform built to collect, process, analyze, and transform NFL data into useful fantasy football draft, roster, player, and trade recommendations.
+# Fantasy Football Intelligence Platform
 
-The platform uses automated NFLverse ETL pipelines, a PostgreSQL database hosted through Supabase, a FastAPI REST API, and an analytics layer for player comparisons, season summaries, weekly statistics, and leaderboards. A Next.js frontend will provide the interactive user interface for the platform.
+A full-stack fantasy football decision-support platform designed to collect, process, analyze, and transform NFL data into actionable draft, roster, player, and trade recommendations.
+
+The platform combines automated data engineering pipelines, relational database management, REST API development, quantitative analytics, and AI-assisted contextual reasoning within a centralized fantasy football intelligence system.
+
+**Developed by Joseph Coifman**
+
+- Portfolio: [joeycoifman.com](https://joeycoifman.com)
+- GitHub: [JoeyC18](https://github.com/JoeyC18)
+
+## Deployment Status
+
+The platform was previously hosted using Supabase, Railway, and Vercel. The original hosted deployment is currently inactive.
+
+The source code remains available for technical review, further development, and local deployment with a configured PostgreSQL database.
+
+A detailed project overview is available on my personal portfolio.
 
 ---
+
+## Project Objectives
+
+- Automate the collection and processing of NFL data.
+- Develop a scalable relational database and REST API.
+- Transform historical statistics into actionable fantasy football insights.
+- Generate personalized, roster-aware recommendations.
+- Combine quantitative analytics with AI-assisted contextual reasoning.
+- Provide transparent and reliable decision-support mechanisms.
 
 ## System Architecture
 
-```text
-NFLverse Data
-      ↓
-Automated ETL Pipelines
-      ↓
-Supabase PostgreSQL Database
-      ↓
-FastAPI REST API
-      ↓
-Analytics and Fantasy Intelligence
-      ↓
-Next.js Frontend
-      ↓
-Fantasy Insights and Recommendations
+```mermaid
+flowchart TD
+    A[NFLverse Data] --> B[Automated ETL Pipelines]
+    B --> C[Supabase PostgreSQL Database]
+    C --> D[FastAPI REST API]
+    D --> E[Analytics and Fantasy Intelligence]
+    E --> F[Next.js Frontend]
+    F --> G[Fantasy Insights and Recommendations]
 ```
 
-Fantasy IQ V1 separates decisions into three layers: the Analytics Engine creates quantitative recommendations, the Context Engine adds schedule and matchup evidence, and the AI Advisor reviews the compact evidence for contextual reasoning.
-
-The deterministic recommendation remains the default. When AI explicitly disagrees, has confidence of at least `0.65`, and selects a valid draft candidate or trade action, the AI recommendation becomes the final Fantasy IQ recommendation. If AI is uncertain or unavailable, the deterministic recommendation wins.
+The platform separates data ingestion, database management, backend services, analytics, and frontend presentation into modular components.
 
 ---
 
-## Current Features
+## Fantasy IQ V1 — Recommendation Architecture
+
+Fantasy IQ V1 separates the recommendation process into three primary layers.
+
+| Component | Responsibility |
+|---|---|
+| Analytics Engine | Generates quantitative, deterministic recommendations. |
+| Context Engine | Incorporates schedule, matchup, and supporting contextual evidence. |
+| AI Advisor | Reviews structured evidence and provides contextual reasoning. |
+
+### Recommendation Decision Logic
+
+The deterministic recommendation remains the default decision.
+
+An AI-generated recommendation overrides the deterministic recommendation only when:
+
+1. The AI Advisor explicitly disagrees with the deterministic recommendation.
+2. The AI Advisor reports a confidence score of at least 0.65.
+3. The recommended draft candidate or trade action is valid.
+
+If these conditions are not satisfied, or the AI Advisor is unavailable, the deterministic recommendation remains the final decision.
+
+```mermaid
+flowchart TD
+    A[Player and Roster Data] --> B[Analytics Engine]
+    B --> C[Deterministic Recommendation]
+    C --> D[Context Engine]
+    D --> E[AI Advisor]
+    E --> F{Explicit Disagreement?}
+    F -->|No| G[Deterministic Recommendation]
+    F -->|Yes| H{Confidence >= 0.65?}
+    H -->|No| G
+    H -->|Yes| I{Valid Recommendation?}
+    I -->|No| G
+    I -->|Yes| J[AI Recommendation]
+    G --> K[Final Fantasy IQ Recommendation]
+    J --> K
+```
+
+This hybrid architecture is designed to balance quantitative consistency with AI-assisted reasoning while maintaining a deterministic fallback.
+
+---
+
+## Core Features
 
 ### Data Engineering
 
-- NFLverse data ingestion using `nflreadpy`
-- Automated ETL pipelines
-- Bulk PostgreSQL upserts
-- Validation and foreign-key checking
-- Historical NFL team data
-- Historical NFL player data
-- NFL schedules and games
-- Weekly fantasy statistics
-- Dry-run support for weekly data imports
+- NFLverse data ingestion using `nflreadpy`.
+- Automated extract, transform, and load (ETL) pipelines.
+- Bulk PostgreSQL upserts.
+- Data validation and foreign-key verification.
+- Historical NFL team and player data.
+- NFL schedules and game data.
+- Weekly fantasy football statistics.
+- Dry-run support for weekly data imports.
 
-### Database
+### Database Management
 
-- PostgreSQL hosted through Supabase
-- SQLAlchemy ORM models
-- Alembic database migrations
-- Relational links between teams, players, games, and weekly statistics
+- PostgreSQL database hosted through Supabase.
+- SQLAlchemy ORM models.
+- Alembic database migrations.
+- Relational database architecture.
+- Relationships between teams, players, games, and weekly statistics.
 
 ### REST API
 
-- FastAPI backend
-- API versioning through `/api/v1`
-- Filtering
-- Searching
-- Sorting
-- Pagination
-- Aggregation
-- Swagger/OpenAPI documentation
+- FastAPI backend.
+- API versioning through `/api/v1`.
+- Filtering, searching, and sorting.
+- Pagination and aggregation.
+- Interactive Swagger documentation.
+- OpenAPI schema generation.
 
-### Team Endpoints
+### Player Analytics
 
-- List NFL teams
-- View an individual team
-- View a team fantasy summary
+- Player searching and filtering.
+- Individual player profiles.
+- Weekly player statistics.
+- Season performance summaries.
+- Player-to-player comparisons.
+- Filtering by season, team, position, and status.
 
-### Player Endpoints
+### Team and Game Analytics
 
-- Search players
-- Filter players by season, team, position, and status
-- View individual player details
-- View player weekly statistics
-- View player season summaries
-- Compare two players
+- NFL team information.
+- Team fantasy performance summaries.
+- Historical game information.
+- Filtering by season, week, team, and game type.
 
-### Game Endpoints
+### Fantasy Intelligence
 
-- List NFL games
-- Filter by season, week, team, and game type
-- View individual game details
-
-### Weekly Statistics Endpoints
-
-- View weekly fantasy statistics
-- Filter by season, week, player, team, and position
-- Sort by fantasy and statistical categories
-- Paginated responses
-
-### Analytics Endpoints
-
-- Fantasy leaders
-- Passing leaders
-- Rushing leaders
-- Receiving leaders
-- Weekly fantasy leaders
-- Player season summaries
-- Player comparisons
-- Team fantasy summaries
+- Fantasy football leaderboards.
+- Passing, rushing, and receiving leaders.
+- Weekly fantasy performance analysis.
+- Player and team performance comparisons.
+- Quantitative recommendation architecture.
+- AI-assisted contextual recommendation review.
+- Deterministic fallback mechanisms.
 
 ---
 
 ## Technology Stack
 
-### Frontend
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-### Backend
-
-- FastAPI
-- Python
-- SQLAlchemy
-- Alembic
-- Pydantic
-- Uvicorn
-
-### Database
-
-- PostgreSQL
-- Supabase
-
-### Data Engineering
-
-- NFLverse
-<<<<<<< HEAD
-# Fantasy_Football_Intelligence_Platform
-=======
-- nflreadpy
-- Polars
-- Automated ETL pipelines
-
-### Deployment
-
-- Railway for the backend
-- Vercel for the frontend
-- GitHub for version control and deployment workflows
+| Category | Technologies |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Uvicorn |
+| Database | PostgreSQL, Supabase |
+| Database Migrations | Alembic |
+| Data Engineering | NFLverse, nflreadpy, Polars, ETL pipelines |
+| Analytics | Quantitative analysis, recommendation algorithms |
+| Artificial Intelligence | AI-assisted contextual reasoning |
+| Deployment | Railway, Vercel, Supabase |
+| Version Control | Git, GitHub |
+| API Documentation | Swagger, OpenAPI |
 
 ---
 
@@ -148,6 +167,7 @@ The deterministic recommendation remains the default. When AI explicitly disagre
 
 ```text
 Fantasy_Football_Intelligence_Platform/
+│
 ├── backend/
 │   ├── alembic/
 │   ├── api/
@@ -162,9 +182,11 @@ Fantasy_Football_Intelligence_Platform/
 │   ├── tests/
 │   ├── requirements.txt
 │   └── test_database.py
+│
 ├── docs/
 │   ├── database_schema.md
 │   └── development_outline.md
+│
 ├── frontend/
 ├── .gitignore
 └── README.md
@@ -172,15 +194,88 @@ Fantasy_Football_Intelligence_Platform/
 
 ---
 
+## Local Development
+
+### Prerequisites
+
+- Python
+- PostgreSQL or a Supabase database
+- Git
+- Node.js and npm for frontend development
+
+### 1. Navigate to the backend directory
+
+```bash
+cd backend
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+### 3. Activate the virtual environment
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux/macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### 4. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 5. Configure environment variables
+
+Create a `.env` file inside the backend directory.
+
+```env
+DATABASE_URL=your_postgresql_connection_string
+```
+
+A valid PostgreSQL database connection is required.
+
+Never commit database credentials, API keys, or `.env` files to version control.
+
+### 6. Apply database migrations
+
+```bash
+alembic upgrade head
+```
+
+### 7. Start the backend
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+The backend will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+---
+
 ## API Documentation
 
-When the backend is running locally, interactive Swagger documentation is available at:
+Interactive Swagger documentation:
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
-The OpenAPI schema is available at:
+OpenAPI schema:
 
 ```text
 http://127.0.0.1:8000/openapi.json
@@ -188,103 +283,49 @@ http://127.0.0.1:8000/openapi.json
 
 ---
 
-## Running the Backend Locally
-
-### 1. Move into the backend directory
-
-```powershell
-cd backend
-```
-
-### 2. Create a virtual environment
-
-```powershell
-python -m venv .venv
-```
-
-### 3. Activate the environment
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### 4. Install dependencies
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 5. Create the environment file
-
-Create:
-
-```text
-backend/.env
-```
-
-Add your PostgreSQL connection string:
-
-```env
-DATABASE_URL=your_supabase_postgresql_connection_string
-```
-
-Do not commit `.env`.
-
-### 6. Apply database migrations
-
-```powershell
-alembic upgrade head
-```
-
-### 7. Start the API
-
-```powershell
-python -m uvicorn app.main:app --reload
-```
-
----
-
 ## Loading NFL Data
 
-Run the loaders from the `backend` directory.
+Run the following commands from the backend directory.
 
 ### Teams
 
-```powershell
+```bash
 python -m data_pipeline.loaders.teams
 ```
 
 ### Players
 
-```powershell
+```bash
 python -m data_pipeline.loaders.players
 ```
 
 ### Games
 
-```powershell
+```bash
 python -m data_pipeline.loaders.games
 ```
 
-### Weekly Statistics Dry Run
+### Weekly Statistics — Dry Run
 
-```powershell
+```bash
 python -m data_pipeline.loaders.weekly_stats --season 2025 --dry-run
 ```
 
-### Weekly Statistics Import
+### Weekly Statistics — Import
 
-```powershell
+```bash
 python -m data_pipeline.loaders.weekly_stats --season 2025
 ```
 
+The dry-run functionality supports validation before committing weekly statistics to the database.
+
 ---
 
-## Example API Requests
+## Example API Endpoints
 
 ### Teams
 
-```text
+```http
 GET /api/v1/teams
 GET /api/v1/teams/BUF
 GET /api/v1/teams/BUF/fantasy-summary
@@ -292,7 +333,7 @@ GET /api/v1/teams/BUF/fantasy-summary
 
 ### Players
 
-```text
+```http
 GET /api/v1/players
 GET /api/v1/players?season=2025&position=QB
 GET /api/v1/players?search=Allen
@@ -303,14 +344,14 @@ GET /api/v1/players/00-0034857/season-summary
 
 ### Games
 
-```text
+```http
 GET /api/v1/games?season=2025
 GET /api/v1/games?season=2025&week=1
 ```
 
 ### Weekly Statistics
 
-```text
+```http
 GET /api/v1/weekly-stats?season=2025
 GET /api/v1/weekly-stats?season=2025&week=1
 GET /api/v1/weekly-stats?position=QB
@@ -318,7 +359,7 @@ GET /api/v1/weekly-stats?position=QB
 
 ### Analytics
 
-```text
+```http
 GET /api/v1/leaders/fantasy
 GET /api/v1/leaders/passing
 GET /api/v1/leaders/rushing
@@ -328,60 +369,96 @@ GET /api/v1/leaders/weekly?week=1
 
 ---
 
-## Current Project Status
+## Engineering and Design Considerations
+
+The project emphasizes several software engineering principles:
+
+- **Modularity:** Separation of data pipelines, database models, API routes, and application services.
+- **Data Integrity:** Validation, relational constraints, and controlled database migrations.
+- **Maintainability:** Structured backend organization and reusable application components.
+- **Reliability:** Deterministic recommendation fallback when AI-assisted reasoning is unavailable or uncertain.
+- **Security:** Environment-based configuration and separation of credentials from source code.
+- **Extensibility:** Architecture designed to accommodate additional analytics, data sources, and recommendation features.
+- **Transparency:** Explicit recommendation-selection criteria and structured contextual evidence.
+
+---
+
+## Development Status
 
 ### Completed
 
-- Backend application structure
-- Supabase PostgreSQL connection
-- SQLAlchemy models
-- Alembic migrations
-- Teams ETL
-- Players ETL
-- Games ETL
-- Weekly statistics ETL
-- Teams API
-- Players API
-- Games API
-- Weekly statistics API
-- Fantasy analytics endpoints
-- Player comparisons
-- Player season summaries
-- Team fantasy summaries
+- [x] Backend application architecture
+- [x] Supabase PostgreSQL integration
+- [x] SQLAlchemy database models
+- [x] Alembic database migrations
+- [x] Teams ETL pipeline
+- [x] Players ETL pipeline
+- [x] Games ETL pipeline
+- [x] Weekly statistics ETL pipeline
+- [x] Teams API
+- [x] Players API
+- [x] Games API
+- [x] Weekly statistics API
+- [x] Fantasy analytics endpoints
+- [x] Player comparisons
+- [x] Player season summaries
+- [x] Team fantasy summaries
 
-### In Progress
+### Frontend Development
 
-- Next.js frontend
-- Dashboard interface
-- Player pages
-- Leaderboard pages
-- Team pages
-- Player comparison interface
+- [ ] Next.js frontend completion
+- [ ] Interactive dashboard
+- [ ] Player pages
+- [ ] Leaderboard pages
+- [ ] Team pages
+- [ ] Player comparison interface
 
-### Planned
+### Future Development
 
-- Weekly fantasy projections
-- Rest-of-season rankings
-- Start/sit recommendations
-- Waiver wire recommendations
-- Sleeper and breakout detection
-- Trade analyzer
-- Injury data integration
-- Current roster and depth-chart data
-- AI-powered fantasy assistant
-- Multi-user functionality
-
----
-
-## Project Goal
-
-The long-term goal is to build a centralized fantasy football intelligence system that goes beyond displaying statistics.
-
-The platform is intended to combine player performance, opportunity, usage, schedules, matchups, injuries, rankings, and projections into actionable fantasy football recommendations.
+- [ ] Weekly fantasy projections
+- [ ] Rest-of-season rankings
+- [ ] Start/sit recommendations
+- [ ] Waiver wire recommendations
+- [ ] Sleeper and breakout detection
+- [ ] Expanded trade analysis
+- [ ] Injury data integration
+- [ ] Roster and depth-chart integration
+- [ ] Expanded AI-powered fantasy assistant
+- [ ] Multi-user functionality
 
 ---
+
+## Technical Learning Outcomes
+
+Through the development of this project, I gained practical experience in:
+
+- Full-stack software engineering.
+- REST API design and implementation.
+- Relational database architecture.
+- Automated data engineering workflows.
+- Data validation and transformation.
+- Quantitative recommendation algorithms.
+- AI-assisted decision-support architecture.
+- Cloud deployment and infrastructure configuration.
+- Technical troubleshooting and iterative development.
+
+## Data Source
+
+NFL data is sourced through the NFLverse ecosystem.
+
+- [NFLverse](https://nflverse.nflverse.com/)
+- [nflreadpy](https://github.com/nflverse/nflreadpy)
 
 ## Author
 
-Developed by Joey Coifman.
->>>>>>> b218129e64945c184889b3b571739ce239117c50
+**Joseph Coifman**
+
+Computer Engineering Co-op Student | McMaster University
+
+- [Personal Portfolio](https://joeycoifman.com)
+- [GitHub](https://github.com/JoeyC18)
+- [LinkedIn](https://www.linkedin.com/in/joseph-coifman-577a4b304/)
+
+---
+
+Independently developed as a software engineering, data analytics, and artificial intelligence project.
